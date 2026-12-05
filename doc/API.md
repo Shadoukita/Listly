@@ -93,6 +93,9 @@ The shopping list. Unchecked items first, then checked, both sorted by creation 
 ### `POST /api/households/<hid>/items`
 Add an item. Only `name` is required; `quantity` and `category` are optional.
 
+### `PATCH /api/items/<iid>`
+Edit an item's `name` and/or `quantity` in place. Returns the updated item.
+
 ### `PATCH /api/items/<iid>/toggle`
 Check or uncheck an item. Records who did it and when.
 
@@ -230,24 +233,27 @@ All items across all locations for the household.
   {
     "id": 1, "household_id": 1, "location_id": 2,
     "name": "Milk", "quantity": 2, "unit": "L",
-    "low_threshold": 1, "is_low": false,
+    "low_threshold": 1, "is_low": false, "planned": false,
     "added_by": 3, "added_by_name": "alice"
   }
 ]
 ```
 
 ### `POST /api/households/<hid>/storage/items`
-Add an item. `name` and `location_id` are required.
+Add an item. `name` and `location_id` are required. Member rank or above (`restricted` is view-only → 403).
 
 ```json
-{ "name": "Milk", "location_id": 2, "quantity": 2, "unit": "L", "low_threshold": 1 }
+{ "name": "Milk", "location_id": 2, "quantity": 2, "unit": "L", "low_threshold": 1, "planned": false }
 ```
 
+`planned` marks an ingredient as reserved for a planned meal. Only JSON `true` or `1` sets it; anything else stores `false`.
+`quantity` and `low_threshold` must be non-negative integers — anything else is a 400.
+
 ### `PATCH /api/storage/items/<id>`
-Update an item. Accepts any field from creation, including `location_id` (used when dragging an item to a different location section).
+Update an item. Accepts any field from creation, including `location_id` (used when dragging an item to a different location section) and `planned`. Member rank or above.
 
 ### `DELETE /api/storage/items/<id>`
-Delete an item.
+Delete an item. Member rank or above.
 
 ---
 

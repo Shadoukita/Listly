@@ -41,5 +41,8 @@
   "error.url_not_allowed":        "Diese URL ist nicht erlaubt",
   "error.url_fetch_failed":       "URL konnte nicht abgerufen werden",
   "error.url_scrape_failed":      "Von dieser Seite konnte kein Rezept gelesen werden",
-  "error.no_target_household":    "Tritt einem Haushalt bei oder wähle einen aus, bevor du ein Rezept auf eine Liste schiebst"
+  "error.no_target_household":    "Tritt einem Haushalt bei oder wähle einen aus, bevor du ein Rezept auf eine Liste schiebst",
+  "error.invalid_input":          "Ungültige Eingabe",
+  "error.invalid_image":          "Ungültiges Bild — bitte das Bild hochladen",
+  "error.read_only_role":         "Deine Rolle in diesem Haushalt ist nur lesend"
 }

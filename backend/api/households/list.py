@@ -3,6 +3,7 @@ from flask import g, jsonify
 from api.households import bp
 from core.security import token_required
 from db.session import get_db
+from core.utils import ROLE_RANK
 from db.models import hh_dict
 
 
@@ -17,4 +18,12 @@ def list_households():
         WHERE hm.user_id = ?
         ORDER BY h.created_at DESC
     """, (g.current_user["id"],)).fetchall()
-    return jsonify([hh_dict(r) for r in rows])
+    out = []
+    for r in rows:
+        d = hh_dict(r)
+        # Anyone holding the code joins as a full member — never hand it to a
+        # role below admin (a restricted member could escalate a friend)
+        if ROLE_RANK.get(d.get("role") or "", 0) < ROLE_RANK["admin"]:
+            d.pop("invite_code", None)
+        out.append(d)
+    return jsonify(out)

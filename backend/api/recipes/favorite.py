@@ -2,12 +2,17 @@ from flask import g, jsonify
 
 from api.recipes import bp
 from core.security import token_required
+from core.utils import can_view_recipe
+from lang.lang_config import t
 from db.session import get_db
 
 
 @bp.post("/recipes/<int:rid>/favorite")
 @token_required
 def add_favorite(rid):
+    # 404 for both missing and invisible, so private recipe IDs can't be probed
+    if not can_view_recipe(rid):
+        return jsonify({"error": t("error.not_found")}), 404
     db  = get_db()
     uid = g.current_user["id"]
     db.execute(

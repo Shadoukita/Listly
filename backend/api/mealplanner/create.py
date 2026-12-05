@@ -3,7 +3,8 @@ from flask import g, jsonify, request
 from api.mealplanner import bp
 from core.security import token_required
 from lang.lang_config import t
-from core.utils import can_view_recipe, get_member_role
+from core.utils import can_view_recipe, write_error
+from core.validation import BadInput, int_field, str_field
 from db.session import get_db
 from db.models import meal_plan_dict
 
@@ -11,15 +12,23 @@ from db.models import meal_plan_dict
 @bp.post("/households/<int:hid>/meal-plans")
 @token_required
 def create_meal_plan(hid):
-    role = get_member_role(hid)
-    if not role:
-        return jsonify({"error": t("error.no_access")}), 403
-    if role == "restricted":
-        return jsonify({"error": t("error.no_access")}), 403
+    err = write_error(hid)
+    if err:
+        return jsonify({"error": t(err)}), 403
 
-    d    = request.get_json(silent=True) or {}
-    date = (d.get("plan_date") or "").strip()
+    d = request.get_json(silent=True)
+    if not isinstance(d, dict):
+        d = {}
+    # SQLite cannot bind objects/arrays — reject them up front instead of a 500
+    if any(isinstance(v, (dict, list)) for v in d.values()):
+        raise BadInput()
+    date = str_field(d.get("plan_date"), max_len=10)
     kind = d.get("kind", "manual")
+    if "recipe_id" in d:
+        d["recipe_id"] = int_field(d["recipe_id"], nullable=True)
+    for field in ("title", "description", "notes"):
+        if field in d:
+            d[field] = str_field(d[field], default=None)
 
     if not date:
         return jsonify({"error": t("error.date_required")}), 400

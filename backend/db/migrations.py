@@ -51,6 +51,7 @@ def init_db():
         ("004_rename_hh_admin_to_owner", "UPDATE household_members SET role = 'owner' WHERE role = 'admin'"),
         ("005_add_user_token_version",   "ALTER TABLE users ADD COLUMN token_version INTEGER NOT NULL DEFAULT 0"),
         ("006_add_invite_expires_at",    "ALTER TABLE invite_links ADD COLUMN expires_at TIMESTAMP"),
+        ("007_add_storage_item_planned", "ALTER TABLE storage_items ADD COLUMN planned BOOLEAN DEFAULT FALSE"),
     ]
     # ─────────────────────────────────────────────────────────────────────────
 
@@ -67,6 +68,15 @@ def init_db():
             db.execute("INSERT INTO _migrations (name) VALUES (?)", (name,))
             db.commit()
             print(f"  [migration] applied: {name}")
+        except sqlite3.OperationalError as e:
+            # A fresh database already has the column from schema.sql — the
+            # migration's goal is met, so record it instead of retrying (and
+            # logging "skipped") on every startup.
+            if "duplicate column name" in str(e):
+                db.execute("INSERT INTO _migrations (name) VALUES (?)", (name,))
+                db.commit()
+            else:
+                print(f"  [migration] skipped ({name}): {e}")
         except Exception as e:
             print(f"  [migration] skipped ({name}): {e}")
 

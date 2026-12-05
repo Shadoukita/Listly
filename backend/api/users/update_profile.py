@@ -3,6 +3,7 @@ from flask import g, jsonify, request
 from api.users import bp
 from core.security import hash_pw, make_token, token_required, verify_pw
 from lang.lang_config import t
+from core.validation import asset_url, str_field
 from db.session import get_db
 from db.models import udict
 
@@ -10,10 +11,12 @@ from db.models import udict
 @bp.put("/me/profile")
 @token_required
 def update_profile():
-    d          = request.get_json(silent=True) or {}
-    display    = d.get("display_name", "").strip()
-    new_pw     = d.get("new_password", "")
-    current_pw = d.get("current_password", "")
+    d = request.get_json(silent=True)
+    if not isinstance(d, dict):
+        d = {}
+    display    = str_field(d.get("display_name"), max_len=100)
+    new_pw     = str_field(d.get("new_password"), strip=False)
+    current_pw = str_field(d.get("current_password"), strip=False)
     uid        = g.current_user["id"]
     db         = get_db()
 
@@ -30,7 +33,9 @@ def update_profile():
     if display:
         db.execute("UPDATE users SET display_name = ? WHERE id = ?", (display, uid))
 
-    profile_image = d.get("profile_image")
+    # Only our own uploaded avatars — an external URL would be a tracking pixel
+    # shown to every member who sees this user
+    profile_image = asset_url(d.get("profile_image"), "users")
     if profile_image is not None:
         db.execute("UPDATE users SET profile_image = ? WHERE id = ?", (profile_image, uid))
 

@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timezone
 
 from flask import g, jsonify
 
@@ -27,7 +27,7 @@ def toggle_item(iid):
         (
             new_checked,
             g.current_user["id"] if new_checked else None,
-            datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S") if new_checked else None,
+            datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S") if new_checked else None,
             iid,
         ),
     )
