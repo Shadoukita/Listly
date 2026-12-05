@@ -13,7 +13,13 @@
     "join": "Join",
     "loading": "Loading…",
     "edit": "Edit",
-    "copy": "Copy"
+    "copy": "Copy",
+    "undo": "Undo",
+    "error": "Something went wrong",
+    "clear": "Clear",
+    "uploading": "Uploading…",
+    "menu": "Menu",
+    "addPhoto": "Add photo"
   },
   "auth": {
     "signIn": "Sign In",
@@ -38,7 +44,22 @@
       "passwordRequired": "Enter a password",
       "passwordTooShort": "Password must be at least 6 characters",
       "passwordMismatch": "Passwords do not match"
-    }
+    },
+    "validInvite": "Valid invite",
+    "thirtyDays": "(30 days)",
+    "tagline1": "Shop together,",
+    "tagline2": "forget nothing.",
+    "taglineSub": "A self-hosted shopping list for households. Lives on your server, syncs across web and Android.",
+    "features": {
+      "sync": "Real-time sync across devices",
+      "invites": "Per-household invite codes",
+      "modular": "Built-in dark mode, modular by design"
+    },
+    "footer": "Listly · Host it yourself",
+    "loginTitle": "Welcome back.",
+    "registerTitle": "Create your account.",
+    "loginSub": "Sign in to sync lists across your households.",
+    "registerSub": "You'll need an invite link from your admin to register."
   },
   "setup": {
     "welcome": "Welcome!",
@@ -57,7 +78,8 @@
       "credentialsRequired": "Username and password required",
       "passwordTooShort": "Password must be at least 6 characters",
       "passwordMismatch": "Passwords do not match"
-    }
+    },
+    "adminNotice": "This account becomes the instance administrator. It can manage users, modules, and the endpoint URL."
   },
   "sidebar": {
     "changeHousehold": "Switch Household",
@@ -88,7 +110,11 @@
       "owner": "Owner",
       "admin": "Admin",
       "member": "Member",
-      "restricted": "Restricted"
+      "restricted": "Restricted",
+      "ownerDesc": "Full control — rename, delete, manage roles",
+      "adminDesc": "Remove members, edit & delete recipes, manage storage locations",
+      "memberDesc": "Add and edit recipes, meal plans and storage",
+      "restrictedDesc": "Can use the shopping list; everything else is view-only"
     },
     "settings": {
       "changeName": "Change Name",
@@ -107,7 +133,7 @@
       "deleteHousehold": "Delete Household",
       "deleteConfirm": "Really delete household \"{name}\"? All shopping lists will be deleted.",
       "kickConfirm": "Remove \"{name}\" from the household?",
-      "kickUserTitle": "Remove @{name}",
+      "kickUserTitle": "Remove {'@'}{name}",
       "kickUserSubtitle": "The user will be removed from this household.",
       "kickUserItems": "Delete shopping items",
       "kickUserItemsDesc": "Removes their items from this household's shopping list",
@@ -119,7 +145,12 @@
       "roleChanged": "Role updated",
       "cannotChangeOwnRole": "You cannot change your own role",
       "restrictedNoCreate": "Restricted members cannot create recipes.",
-      "saved": "✓ Saved"
+      "saved": "✓ Saved",
+      "topLabel": "Household · settings",
+      "titleFallback": "Household settings.",
+      "general": "General",
+      "inviteCodeHint": "Share this code with people you want to invite.",
+      "cannotUndo": "This action cannot be undone."
     }
   },
   "shopping": {
@@ -127,8 +158,8 @@
     "noHousehold": "No Household",
     "noHouseholdDesc": "Create or join a household.",
     "addPlaceholder": "Add item… (e.g. 3x Milk)",
-    "toBuy": "To buy ({count})",
-    "done": "Done ({count})",
+    "toBuy": "To buy · {n}",
+    "done": "Done · {n}",
     "removeAll": "🗑 Remove all",
     "empty": "All done! Add new items.",
     "justNow": "just now",
@@ -136,8 +167,25 @@
     "hoursAgo": "{n} h. ago",
     "sortDefault": "Default",
     "filterAll": "All",
-    "filterBy": "By:",
-    "noResults": "No items match the current filter."
+    "filterBy": "By",
+    "noResults": "No items match the current filter.",
+    "settings": "Settings",
+    "heading": "What's on the list.",
+    "add": "Add",
+    "qtyPill": "qty {n}",
+    "sort": "Sort",
+    "clearAll": "Clear all",
+    "clearConfirm": "Remove the checked item from the list? | Remove all {n} checked items from the list?",
+    "itemRemoved": "Removed “{name}”",
+    "check": "Check off {name}",
+    "uncheck": "Uncheck {name}",
+    "remove": "Remove {name}",
+    "checkedBy": "{name} checked",
+    "addedBy": "by {name}",
+    "itemName": "Item name",
+    "quantity": "Quantity",
+    "qtyPlaceholder": "qty",
+    "editHint": "Tap to edit"
   },
   "profile": {
     "title": "Profile",
@@ -159,7 +207,11 @@
       "newPasswordRequired": "Enter new password",
       "passwordTooShort": "Password must be at least 6 characters",
       "passwordMismatch": "Passwords do not match"
-    }
+    },
+    "heading": "Your account.",
+    "changePhoto": "Change photo",
+    "joined": "joined {date}",
+    "photoUploadFailed": "Couldn't upload the photo."
   },
   "settings": {
     "title": "Settings",
@@ -168,7 +220,12 @@
     "language": "Language",
     "modules": "My Modules",
     "modulesDesc": "Enable or disable modules for yourself. Disabled modules are hidden in the menu.",
-    "noModules": "No modules enabled by admin."
+    "noModules": "No modules enabled by admin.",
+    "heading": "Your preferences.",
+    "syncedHint": "Synced across devices",
+    "moduleHintBefore": "Need a module that's not listed? Ask your instance admin to enable it under",
+    "moduleHintPlace": "Hosted modules",
+    "moduleHintAfter": "."
   },
   "admin": {
     "title": "Admin",
@@ -195,7 +252,7 @@
     "you": "(you)",
     "deleteInviteConfirm": "Really delete this invite link?",
     "deleteUserConfirm": "Really delete \"{name}\"?",
-    "deleteUserTitle": "Delete @{name}",
+    "deleteUserTitle": "Delete {'@'}{name}",
     "deleteUserSubtitle": "The account will be permanently deleted.",
     "deleteUserItems": "Delete shopping items",
     "deleteUserItemsDesc": "Removes all items they added to shopping lists",
@@ -213,8 +270,15 @@
   "mealplanner": {
     "title": "Meal planner",
     "heading": "What's cooking.",
-    "view": { "daily": "Daily", "weekly": "Weekly", "monthly": "Monthly" },
-    "scope": { "mine": "My plans", "household": "Household" },
+    "view": {
+      "daily": "Daily",
+      "weekly": "Weekly",
+      "monthly": "Monthly"
+    },
+    "scope": {
+      "mine": "My plans",
+      "household": "Household"
+    },
     "today": "Today",
     "addPlan": "Add plan",
     "select": "Select",
@@ -242,13 +306,19 @@
     "moreCount": "+{n} more",
     "selected": "{n} selected",
     "selectHint": "Click plans to add to the selection.",
-    "deleteConfirm": "Delete {n} {n, plural, one {plan} other {plans}}?",
+    "deleteConfirm": "Delete {n} plan? | Delete {n} plans?",
     "planAdded": "Plan added",
     "planUpdated": "Plan updated",
     "planDeleted": "Plan deleted",
-    "plansDeleted": "{n} {n, plural, one {plan} other {plans}} deleted",
+    "plansDeleted": "{n} plan deleted | {n} plans deleted",
     "plans": "plans",
-    "plan": "plan"
+    "plan": "plan",
+    "planCount": "{n} plans | {n} plan | {n} plans",
+    "everyone": "everyone",
+    "deleteConfirmDesc": "This removes it from your planner. This can't be undone. | This removes them from your planner. This can't be undone.",
+    "recipeDeleted": "Recipe deleted",
+    "untitled": "Untitled",
+    "readonlyRestricted": "Read-only"
   },
   "storage": {
     "title": "Storage",
@@ -280,8 +350,28 @@
     "editItem": "Edit item",
     "addedBy": "by {name}",
     "alertAt": "alert ≤ {n}",
-    "items": "{n} items",
-    "units": "{n} units"
+    "items": "{n} item | {n} items",
+    "units": "{n} units",
+    "planned": "Planned",
+    "plannedFor": "Planned for a meal",
+    "plannedHint": "Reserved — don't use it for something else.",
+    "markPlanned": "Mark as planned",
+    "unmarkPlanned": "Unmark planned",
+    "markedPlanned": "Marked as planned",
+    "unmarkedPlanned": "No longer planned",
+    "noPlanned": "Nothing planned in here.",
+    "decrease": "Decrease {name}",
+    "increase": "Increase {name}",
+    "searchPlaceholder": "Search storage…",
+    "noResults": "Nothing in storage matches “{q}”.",
+    "unitPlaceholder": "kg / pcs / L…",
+    "addedToList": "Added to the shopping list | Added {n} items to the shopping list",
+    "addedSomeToList": "Added {n} items, then failed: {error}",
+    "itemRemovedNamed": "Removed “{name}”",
+    "errNameRequired": "Please enter a name.",
+    "errLocationRequired": "Please pick a location.",
+    "errQuantity": "Quantity must be a whole number, 0 or more.",
+    "errLowThreshold": "The low-stock alert must be a whole number, 0 or more."
   },
   "invite": {
     "title": "🎉 Invitation",
@@ -407,6 +497,26 @@
     "errors": {
       "nameRequired": "Recipe name is required",
       "oneIngredient": "Add at least one ingredient"
-    }
+    },
+    "householdFallback": "Household",
+    "totalCount": "{n} total",
+    "lowestFirst": "Lowest first",
+    "highestFirst": "Highest first",
+    "bulkDeleteConfirm": "Delete {n} recipe? This can't be undone. | Delete {n} recipes? This can't be undone.",
+    "bulkDeleted": "Recipe deleted | {n} recipes deleted",
+    "bulkDeletePartial": "Only {n} of {total} could be deleted — you may not have permission for the others.",
+    "dragToReorder": "Drag to reorder",
+    "importFailed": "Failed to import. Check the URL and try again.",
+    "imageUploadFailed": "Couldn't upload the image."
+  },
+  "connection": {
+    "lost": "Connection lost",
+    "reconnecting": "Trying to reconnect to the server…",
+    "networkError": "Can't reach the server",
+    "serverUnavailable": "The server is unavailable right now"
+  },
+  "nav": {
+    "modules": "Modules",
+    "households": "Households"
   }
 }

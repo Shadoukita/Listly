@@ -6,26 +6,26 @@
     <div v-if="!serverOnline" class="conn-overlay">
       <div class="conn-box">
         <div class="conn-spinner" />
-        <div class="conn-title">Connection lost</div>
-        <div class="conn-sub">Trying to reconnect to the server…</div>
+        <div class="conn-title">{{ $t('connection.lost') }}</div>
+        <div class="conn-sub">{{ $t('connection.reconnecting') }}</div>
       </div>
     </div>
   </Transition>
+
+  <ToastHost />
 </template>
 
 <script setup>
 import { onMounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useAuthStore } from './stores/auth'
-import { setLocale } from './plugins/i18n'
 import { api } from './stores/api'
 import { serverOnline, setupAllowed } from './stores/connection'
+import ToastHost from './components/ToastHost.vue'
 
 const router = useRouter()
 const route  = useRoute()
 const auth   = useAuthStore()
-
-setLocale('en-US')
 
 onMounted(async () => {
   // Invite link intercept

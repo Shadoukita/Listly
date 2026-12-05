@@ -127,6 +127,7 @@ import { ref, computed, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAuthStore, MODULES, avatarColor } from '../stores/auth'
 import { api } from '../stores/api'
+import { useToast } from '../composables/useToast'
 import Pill from '../components/Pill.vue'
 import Field from '../components/Field.vue'
 import AppButton from '../components/AppButton.vue'
@@ -136,6 +137,7 @@ import ToggleRow from '../components/ToggleRow.vue'
 import { I } from '../components/icons.js'
 
 const { t } = useI18n()
+const { toast } = useToast()
 const auth = useAuthStore()
 
 const endpointUrl  = ref('')
@@ -157,10 +159,10 @@ const stats = computed(() => ({
 }))
 
 onMounted(async () => {
-  try { const s = await api('/settings'); endpointUrl.value = s.endpoint_url || '' } catch(e) {}
-  try { invites.value = await api('/invites') } catch(e) {}
-  try { users.value = await api('/users') } catch(e) {}
-  try { adminStats.value = await api('/admin/stats') } catch(e) {}
+  try { const s = await api('/settings'); endpointUrl.value = s.endpoint_url || '' } catch (e) { toast(e.message, { tone: 'error' }) }
+  try { invites.value = await api('/invites') } catch (e) { toast(e.message, { tone: 'error' }) }
+  try { users.value = await api('/users') } catch (e) { toast(e.message, { tone: 'error' }) }
+  try { adminStats.value = await api('/admin/stats') } catch (e) { toast(e.message, { tone: 'error' }) }
 })
 
 async function toggleGlobalModule(id, val) { await auth.setGlobalModule(id, val) }
@@ -169,7 +171,7 @@ async function saveEndpoint() {
   try {
     await api('/settings', 'PUT', { endpoint_url: endpointUrl.value })
     epSaved.value = true; setTimeout(() => epSaved.value = false, 2000)
-  } catch(e) {}
+  } catch (e) { toast(e.message, { tone: 'error' }) }
 }
 
 async function createInvite() {
@@ -179,7 +181,7 @@ async function createInvite() {
     newInviteUrl.value = `${base}/?invite=${res.token}`
     newToken.value = res.token
     invites.value = await api('/invites')
-  } catch(e) {}
+  } catch (e) { toast(e.message, { tone: 'error' }) }
 }
 
 function copyInvite() { navigator.clipboard.writeText(newInviteUrl.value) }
@@ -187,12 +189,12 @@ function copyToken() { navigator.clipboard.writeText(newToken.value); tokenCopie
 
 async function deleteInvite(inv) {
   if (!confirm(t('admin.deleteInviteConfirm'))) return
-  try { await api(`/invites/${inv.id}`, 'DELETE'); invites.value = invites.value.filter(i => i.id !== inv.id) } catch(e) {}
+  try { await api(`/invites/${inv.id}`, 'DELETE'); invites.value = invites.value.filter(i => i.id !== inv.id) } catch (e) { toast(e.message, { tone: 'error' }) }
 }
 
 async function deleteUser(u) {
   if (!confirm(t('admin.deleteUserConfirm', { name: u.username }))) return
-  try { await api(`/users/${u.id}`, 'DELETE'); users.value = users.value.filter(x => x.id !== u.id) } catch(e) {}
+  try { await api(`/users/${u.id}`, 'DELETE'); users.value = users.value.filter(x => x.id !== u.id) } catch (e) { toast(e.message, { tone: 'error' }) }
 }
 
 function formatDate(ts) {

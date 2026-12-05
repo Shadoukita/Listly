@@ -13,7 +13,13 @@
     "join": "Beitreten",
     "loading": "Lädt…",
     "edit": "Bearbeiten",
-    "copy": "Kopieren"
+    "copy": "Kopieren",
+    "undo": "Rückgängig",
+    "error": "Etwas ist schiefgelaufen",
+    "clear": "Leeren",
+    "uploading": "Wird hochgeladen…",
+    "menu": "Menü",
+    "addPhoto": "Foto hinzufügen"
   },
   "auth": {
     "signIn": "Anmelden",
@@ -38,7 +44,22 @@
       "passwordRequired": "Passwort eingeben",
       "passwordTooShort": "Passwort mind. 6 Zeichen",
       "passwordMismatch": "Passwörter stimmen nicht überein"
-    }
+    },
+    "validInvite": "Gültige Einladung",
+    "thirtyDays": "(30 Tage)",
+    "tagline1": "Gemeinsam einkaufen,",
+    "tagline2": "nichts vergessen.",
+    "taglineSub": "Eine selbst gehostete Einkaufsliste für Haushalte. Läuft auf deinem Server und synchronisiert zwischen Web und Android.",
+    "features": {
+      "sync": "Echtzeit-Sync zwischen Geräten",
+      "invites": "Einladungscodes pro Haushalt",
+      "modular": "Dunkelmodus inklusive, modular aufgebaut"
+    },
+    "footer": "Listly · Selbst hosten",
+    "loginTitle": "Willkommen zurück.",
+    "registerTitle": "Konto erstellen.",
+    "loginSub": "Melde dich an, um Listen in deinen Haushalten zu synchronisieren.",
+    "registerSub": "Zum Registrieren brauchst du einen Einladungslink von deinem Admin."
   },
   "setup": {
     "welcome": "Willkommen!",
@@ -57,7 +78,8 @@
       "credentialsRequired": "Benutzername und Passwort erforderlich",
       "passwordTooShort": "Passwort mind. 6 Zeichen",
       "passwordMismatch": "Passwörter stimmen nicht überein"
-    }
+    },
+    "adminNotice": "Dieses Konto wird Administrator der Instanz. Es kann Benutzer, Module und die Endpunkt-URL verwalten."
   },
   "sidebar": {
     "changeHousehold": "Haushalt wechseln",
@@ -88,7 +110,11 @@
       "owner": "Eigentümer",
       "admin": "Admin",
       "member": "Mitglied",
-      "restricted": "Eingeschränkt"
+      "restricted": "Eingeschränkt",
+      "ownerDesc": "Volle Kontrolle — umbenennen, löschen, Rollen verwalten",
+      "adminDesc": "Mitglieder entfernen, Rezepte bearbeiten und löschen, Lagerorte verwalten",
+      "memberDesc": "Rezepte, Essenspläne und Vorrat anlegen und bearbeiten",
+      "restrictedDesc": "Kann die Einkaufsliste nutzen, alles andere nur ansehen"
     },
     "settings": {
       "changeName": "Name ändern",
@@ -107,7 +133,7 @@
       "deleteHousehold": "Haushalt löschen",
       "deleteConfirm": "Haushalt \"{name}\" wirklich löschen? Alle Einkaufslisten werden gelöscht.",
       "kickConfirm": "\"{name}\" aus dem Haushalt entfernen?",
-      "kickUserTitle": "@{name} entfernen",
+      "kickUserTitle": "{'@'}{name} entfernen",
       "kickUserSubtitle": "Der Nutzer wird aus diesem Haushalt entfernt.",
       "kickUserItems": "Einkaufsartikel löschen",
       "kickUserItemsDesc": "Entfernt ihre Artikel aus der Einkaufsliste dieses Haushalts",
@@ -119,7 +145,12 @@
       "roleChanged": "Rolle aktualisiert",
       "cannotChangeOwnRole": "Du kannst deine eigene Rolle nicht ändern",
       "restrictedNoCreate": "Eingeschränkte Mitglieder können keine Rezepte erstellen.",
-      "saved": "✓ Gespeichert"
+      "saved": "✓ Gespeichert",
+      "topLabel": "Haushalt · Einstellungen",
+      "titleFallback": "Haushaltseinstellungen.",
+      "general": "Allgemein",
+      "inviteCodeHint": "Teile diesen Code mit Personen, die du einladen möchtest.",
+      "cannotUndo": "Das lässt sich nicht rückgängig machen."
     }
   },
   "shopping": {
@@ -127,8 +158,8 @@
     "noHousehold": "Kein Haushalt",
     "noHouseholdDesc": "Erstelle oder tritt einem Haushalt bei.",
     "addPlaceholder": "Artikel hinzufügen… (z.B. 3x Milch)",
-    "toBuy": "Noch zu kaufen ({count})",
-    "done": "Erledigt ({count})",
+    "toBuy": "Zu kaufen · {n}",
+    "done": "Erledigt · {n}",
     "removeAll": "🗑 Alle entfernen",
     "empty": "Alles erledigt! Füge neue Artikel hinzu.",
     "justNow": "gerade eben",
@@ -136,8 +167,25 @@
     "hoursAgo": "vor {n} Std.",
     "sortDefault": "Standard",
     "filterAll": "Alle",
-    "filterBy": "Von:",
-    "noResults": "Keine Artikel entsprechen dem Filter."
+    "filterBy": "Von",
+    "noResults": "Keine Artikel entsprechen dem Filter.",
+    "settings": "Einstellungen",
+    "heading": "Was auf der Liste steht.",
+    "add": "Hinzufügen",
+    "qtyPill": "Menge {n}",
+    "sort": "Sortieren",
+    "clearAll": "Alle entfernen",
+    "clearConfirm": "Den abgehakten Artikel von der Liste entfernen? | Alle {n} abgehakten Artikel von der Liste entfernen?",
+    "itemRemoved": "„{name}“ entfernt",
+    "check": "{name} abhaken",
+    "uncheck": "Haken bei {name} entfernen",
+    "remove": "{name} entfernen",
+    "checkedBy": "von {name} abgehakt",
+    "addedBy": "von {name}",
+    "itemName": "Artikelname",
+    "quantity": "Menge",
+    "qtyPlaceholder": "Menge",
+    "editHint": "Zum Bearbeiten tippen"
   },
   "profile": {
     "title": "Profil",
@@ -159,7 +207,11 @@
       "newPasswordRequired": "Neues Passwort eingeben",
       "passwordTooShort": "Passwort mind. 6 Zeichen",
       "passwordMismatch": "Passwörter stimmen nicht überein"
-    }
+    },
+    "heading": "Dein Konto.",
+    "changePhoto": "Foto ändern",
+    "joined": "dabei seit {date}",
+    "photoUploadFailed": "Das Foto konnte nicht hochgeladen werden."
   },
   "settings": {
     "title": "Einstellungen",
@@ -168,7 +220,12 @@
     "language": "Sprache",
     "modules": "Meine Module",
     "modulesDesc": "Aktiviere oder deaktiviere Module für dich. Deaktivierte Module werden im Menü ausgeblendet.",
-    "noModules": "Keine Module vom Admin aktiviert."
+    "noModules": "Keine Module vom Admin aktiviert.",
+    "heading": "Deine Einstellungen.",
+    "syncedHint": "Auf allen Geräten synchronisiert",
+    "moduleHintBefore": "Ein Modul fehlt? Bitte den Admin deiner Instanz, es zu aktivieren unter",
+    "moduleHintPlace": "Gehostete Module",
+    "moduleHintAfter": "."
   },
   "admin": {
     "title": "Admin",
@@ -195,7 +252,7 @@
     "you": "(du)",
     "deleteInviteConfirm": "Einladungslink wirklich löschen?",
     "deleteUserConfirm": "\"{name}\" wirklich löschen?",
-    "deleteUserTitle": "@{name} löschen",
+    "deleteUserTitle": "{'@'}{name} löschen",
     "deleteUserSubtitle": "Der Account wird dauerhaft gelöscht.",
     "deleteUserItems": "Einkaufsartikel löschen",
     "deleteUserItemsDesc": "Entfernt alle von ihnen hinzugefügten Artikel",
@@ -213,8 +270,15 @@
   "mealplanner": {
     "title": "Essensplaner",
     "heading": "Was wird gekocht.",
-    "view": { "daily": "Täglich", "weekly": "Wöchentlich", "monthly": "Monatlich" },
-    "scope": { "mine": "Meine Pläne", "household": "Haushalt" },
+    "view": {
+      "daily": "Täglich",
+      "weekly": "Wöchentlich",
+      "monthly": "Monatlich"
+    },
+    "scope": {
+      "mine": "Meine Pläne",
+      "household": "Haushalt"
+    },
     "today": "Heute",
     "addPlan": "Plan hinzufügen",
     "select": "Auswählen",
@@ -242,13 +306,19 @@
     "moreCount": "+{n} mehr",
     "selected": "{n} ausgewählt",
     "selectHint": "Pläne anklicken, um zur Auswahl hinzuzufügen.",
-    "deleteConfirm": "{n} {n, plural, one {Plan} other {Pläne}} löschen?",
+    "deleteConfirm": "{n} Plan löschen? | {n} Pläne löschen?",
     "planAdded": "Plan hinzugefügt",
     "planUpdated": "Plan aktualisiert",
     "planDeleted": "Plan gelöscht",
-    "plansDeleted": "{n} {n, plural, one {Plan} other {Pläne}} gelöscht",
+    "plansDeleted": "{n} Plan gelöscht | {n} Pläne gelöscht",
     "plans": "Pläne",
-    "plan": "Plan"
+    "plan": "Plan",
+    "planCount": "{n} Pläne | {n} Plan | {n} Pläne",
+    "everyone": "alle",
+    "deleteConfirmDesc": "Er wird aus deinem Planer entfernt. Das lässt sich nicht rückgängig machen. | Sie werden aus deinem Planer entfernt. Das lässt sich nicht rückgängig machen.",
+    "recipeDeleted": "Rezept gelöscht",
+    "untitled": "Ohne Titel",
+    "readonlyRestricted": "Nur Lesen"
   },
   "storage": {
     "title": "Vorrat",
@@ -281,7 +351,27 @@
     "addedBy": "von {name}",
     "alertAt": "Alert ≤ {n}",
     "items": "{n} Artikel",
-    "units": "{n} Einheiten"
+    "units": "{n} Einheiten",
+    "planned": "Eingeplant",
+    "plannedFor": "Für ein Gericht eingeplant",
+    "plannedHint": "Reserviert — nicht für etwas anderes verwenden.",
+    "markPlanned": "Als eingeplant markieren",
+    "unmarkPlanned": "Nicht mehr eingeplant",
+    "markedPlanned": "Als eingeplant markiert",
+    "unmarkedPlanned": "Nicht mehr eingeplant",
+    "noPlanned": "Hier ist nichts eingeplant.",
+    "decrease": "{name} verringern",
+    "increase": "{name} erhöhen",
+    "searchPlaceholder": "Vorrat durchsuchen…",
+    "noResults": "Nichts im Vorrat passt zu „{q}“.",
+    "unitPlaceholder": "kg / Stk. / L…",
+    "addedToList": "Zur Einkaufsliste hinzugefügt | {n} Artikel zur Einkaufsliste hinzugefügt",
+    "addedSomeToList": "{n} Artikel hinzugefügt, dann Fehler: {error}",
+    "itemRemovedNamed": "„{name}“ entfernt",
+    "errNameRequired": "Bitte einen Namen eingeben.",
+    "errLocationRequired": "Bitte einen Lagerort wählen.",
+    "errQuantity": "Die Menge muss eine ganze Zahl ab 0 sein.",
+    "errLowThreshold": "Die Warnschwelle muss eine ganze Zahl ab 0 sein."
   },
   "invite": {
     "title": "🎉 Einladung",
@@ -407,6 +497,26 @@
     "errors": {
       "nameRequired": "Rezeptname ist erforderlich",
       "oneIngredient": "Mindestens eine Zutat hinzufügen"
-    }
+    },
+    "householdFallback": "Haushalt",
+    "totalCount": "{n} insgesamt",
+    "lowestFirst": "Niedrigste zuerst",
+    "highestFirst": "Höchste zuerst",
+    "bulkDeleteConfirm": "{n} Rezept löschen? Das lässt sich nicht rückgängig machen. | {n} Rezepte löschen? Das lässt sich nicht rückgängig machen.",
+    "bulkDeleted": "Rezept gelöscht | {n} Rezepte gelöscht",
+    "bulkDeletePartial": "Nur {n} von {total} konnten gelöscht werden — für die anderen fehlt dir eventuell die Berechtigung.",
+    "dragToReorder": "Zum Sortieren ziehen",
+    "importFailed": "Import fehlgeschlagen. Bitte die URL prüfen und erneut versuchen.",
+    "imageUploadFailed": "Das Bild konnte nicht hochgeladen werden."
+  },
+  "connection": {
+    "lost": "Verbindung verloren",
+    "reconnecting": "Verbindung zum Server wird wiederhergestellt…",
+    "networkError": "Server nicht erreichbar",
+    "serverUnavailable": "Der Server ist gerade nicht verfügbar"
+  },
+  "nav": {
+    "modules": "Module",
+    "households": "Haushalte"
   }
 }

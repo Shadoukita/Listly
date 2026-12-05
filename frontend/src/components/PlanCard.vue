@@ -82,8 +82,10 @@ const glyphBg = computed(() => `${tone.value}22`)
 // ── Display fields ────────────────────────────────────────────────────────────
 const displayTitle = computed(() =>
   props.plan.kind === 'recipe'
-    ? (props.plan.recipe_name || t('mealplanner.recipe'))
-    : (props.plan.title || 'Untitled')
+    ? (props.plan.recipe_id == null
+        ? t('mealplanner.recipeDeleted')          // recipe_id is ON DELETE SET NULL
+        : (props.plan.recipe_name || t('mealplanner.recipe')))
+    : (props.plan.title || t('mealplanner.untitled'))
 )
 const displayDesc = computed(() =>
   props.plan.kind === 'recipe'

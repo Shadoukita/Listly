@@ -2,14 +2,15 @@
   <div class="hh-settings-view">
     <div class="topbar">
       <div>
-        <div class="topbar-mono">{{ $t('household.settings.changeName') }} · settings</div>
+        <div class="topbar-mono">{{ $t('household.settings.topLabel') }}</div>
         <div class="topbar-title-row">
           <Avatar :name="hh.current?.name || ''" :color="hhColor" :size="32" :round="false" />
-          <h1 class="page-title">{{ hh.current?.name || 'Household settings.' }}</h1>
-          <Pill v-if="auth.isAdmin" tone="accent">Admin</Pill>
+          <h1 class="page-title">{{ hh.current?.name || $t('household.settings.titleFallback') }}</h1>
+          <Pill v-if="hh.myRole === 'owner'" tone="amber">{{ $t('household.roles.owner') }}</Pill>
+          <Pill v-else-if="hh.myRole === 'admin'" tone="accent">{{ $t('household.roles.admin') }}</Pill>
         </div>
       </div>
-      <router-link to="/shopping" class="close-btn" aria-label="Back">
+      <router-link to="/shopping" class="close-btn" :aria-label="$t('global.back')">
         <AppIcon :d="I.x" :size="18" />
       </router-link>
     </div>
@@ -19,7 +20,7 @@
 
       <!-- General — owner + admin only -->
       <section v-if="hh.myRank >= hh.ROLE_RANK.admin" class="card">
-        <h3 class="section-title">General</h3>
+        <h3 class="section-title">{{ $t('household.settings.general') }}</h3>
 
         <div class="field-row">
           <Field v-model="name" :label="$t('household.settings.changeName')" :placeholder="hh.current?.name" @keydown.enter="saveName" />
@@ -39,11 +40,11 @@
       <!-- Invite code — owner + admin only -->
       <section v-if="hh.myRank >= hh.ROLE_RANK.admin" class="card">
         <h3 class="section-title">{{ $t('household.settings.inviteCode') }}</h3>
-        <p class="section-hint">Share this code with people you want to invite.</p>
+        <p class="section-hint">{{ $t('household.settings.inviteCodeHint') }}</p>
 
         <div class="code-display">
           <span class="code-val">{{ inviteCode }}</span>
-          <span v-if="codeCopied" class="saved-msg">✓ Copied</span>
+          <span v-if="codeCopied" class="saved-msg">{{ $t('household.settings.copied') }}</span>
           <AppButton variant="ghost" size="sm" @click="copyCode">
             <AppIcon :d="I.copy" :size="14" /> {{ $t('global.copy') }}
           </AppButton>
@@ -108,7 +109,7 @@
         <div class="danger-row">
           <div>
             <div class="danger-label">{{ $t('household.settings.deleteHousehold') }}</div>
-            <div class="danger-hint">This action cannot be undone.</div>
+            <div class="danger-hint">{{ $t('household.settings.cannotUndo') }}</div>
           </div>
           <AppButton variant="danger" size="sm" @click="confirmDelete">
             <AppIcon :d="I.trash" :size="14" /> {{ $t('household.settings.deleteHousehold') }}
@@ -186,10 +187,10 @@ const hhColor = computed(() => {
 
 function roleDesc(role) {
   const map = {
-    owner:      t('household.roles.ownerDesc', 'Full control — rename, delete, manage roles'),
-    admin:      t('household.roles.adminDesc', 'Kick members, edit & delete recipes'),
-    member:     t('household.roles.memberDesc', 'Edit recipes'),
-    restricted: t('household.roles.restrictedDesc', 'View only'),
+    owner:      t('household.roles.ownerDesc'),
+    admin:      t('household.roles.adminDesc'),
+    member:     t('household.roles.memberDesc'),
+    restricted: t('household.roles.restrictedDesc'),
   }
   return map[role] || ''
 }

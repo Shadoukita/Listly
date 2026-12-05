@@ -9,14 +9,14 @@
           <span class="hh-name">{{ hh.current?.name }}</span>
           <Pill v-if="isAdmin" tone="accent">{{ $t('household.roles.' + (hh.current?.role || 'member')) }}</Pill>
         </div>
-        <span class="mono dim">{{ totalItems }} {{ $t('storage.units', { n: '' }).replace('{n}', '').trim() }}</span>
+        <span class="mono dim">{{ $t('household.memberCount', { count: hh.current?.member_count ?? 0 }) }}</span>
       </div>
     </div>
 
     <!-- ── Title row ──────────────────────────────────────────── -->
     <div class="title-row">
       <div>
-        <div class="mono dim">{{ $t('storage.title') }} · {{ totalItems }} {{ $t('storage.items', { n: totalItems }) }}</div>
+        <div class="mono dim">{{ $t('storage.title') }} · {{ $t('storage.items', { n: totalItems }, totalItems) }}</div>
         <h1 class="page-heading">{{ $t('storage.heading') }}</h1>
       </div>
       <div class="title-actions">
@@ -42,6 +42,22 @@
       </button>
     </div>
 
+    <!-- ── Search ─────────────────────────────────────────────── -->
+    <div v-if="storage.items.length" class="search-bar">
+      <AppIcon :d="I.search" :size="15" class="search-icon" />
+      <input
+        v-model="searchQuery"
+        class="search-input"
+        type="search"
+        :placeholder="$t('storage.searchPlaceholder')"
+        autocomplete="off"
+        @keydown.esc="searchQuery = ''"
+      />
+      <button v-if="searchQuery" class="search-clear" :title="$t('global.clear')" @click="searchQuery = ''">
+        <AppIcon :d="I.x" :size="13" />
+      </button>
+    </div>
+
     <!-- ── Location filter chips ──────────────────────────────── -->
     <div class="loc-chips">
       <button
@@ -50,7 +66,7 @@
       >
         <AppIcon :d="I.box" :size="14" :sw="2" />
         {{ $t('storage.all') }}
-        <span class="chip-count">{{ storage.items.length }}</span>
+        <span class="chip-count">{{ matchingItems.length }}</span>
       </button>
       <button
         v-for="loc in storage.locations" :key="loc.id"
@@ -62,18 +78,36 @@
         {{ loc.name }}
         <span class="chip-count">{{ itemsForLoc(loc.id).length }}</span>
       </button>
+      <button
+        v-if="plannedCount || plannedOnly"
+        class="loc-chip planned-chip" :class="{ active: plannedOnly }"
+        @click="plannedOnly = !plannedOnly"
+      >
+        <AppIcon :d="I.calendar" :size="14" :sw="2" />
+        {{ $t('storage.planned') }}
+        <span class="chip-count">{{ plannedCount }}</span>
+      </button>
     </div>
 
     <!-- ── Body ───────────────────────────────────────────────── -->
     <div class="body-scroll">
 
+      <div v-if="loading" class="empty-state">
+        <p class="mono dim">{{ $t('global.loading') }}</p>
+      </div>
+
       <!-- No locations yet -->
-      <div v-if="!storage.locations.length" class="empty-state">
+      <div v-else-if="!storage.locations.length" class="empty-state">
         <div class="empty-icon"><AppIcon :d="I.box" :size="28" :sw="1.4" /></div>
         <p>{{ $t('storage.noLocations') }}</p>
         <button v-if="isAdmin" class="primary-btn" @click="openLocMgr">
           {{ $t('storage.createLocation') }}
         </button>
+      </div>
+
+      <div v-else-if="searchQuery.trim() && !visibleLocations.length" class="empty-state">
+        <div class="empty-icon"><AppIcon :d="I.search" :size="28" :sw="1.4" /></div>
+        <p>{{ $t('storage.noResults', { q: searchQuery.trim() }) }}</p>
       </div>
 
       <template v-else>
@@ -90,18 +124,18 @@
               <AppIcon :d="I[loc.icon] || I.shelf" :size="16" :sw="2" />
             </span>
             <span class="loc-name">{{ loc.name }}</span>
-            <span class="mono dim loc-count">{{ itemsForLoc(loc.id).length }} {{ $t('storage.items', { n: itemsForLoc(loc.id).length }) }}</span>
+            <span class="mono dim loc-count">{{ $t('storage.items', { n: itemsForLoc(loc.id).length }, itemsForLoc(loc.id).length) }}</span>
           </div>
 
           <!-- Items -->
           <div v-if="itemsForLoc(loc.id).length === 0" class="loc-empty">
-            {{ $t('storage.nothingHere') }}
+            {{ plannedOnly ? $t('storage.noPlanned') : $t('storage.nothingHere') }}
           </div>
           <div v-else class="item-list">
             <div
               v-for="item in itemsForLoc(loc.id)" :key="item.id"
               class="item-row"
-              :class="{ 'is-out': item.quantity === 0, 'is-low': item.quantity > 0 && item.is_low }"
+              :class="{ 'is-out': item.quantity === 0, 'is-low': item.quantity > 0 && item.is_low, 'is-planned': item.planned }"
               :draggable="!isRestricted"
               @dragstart="dragItemId = item.id"
               @dragend="dragItemId = null; dragOverLoc = null"
@@ -112,24 +146,47 @@
                 :style="{ background: item.quantity === 0 ? 'var(--danger)' : item.is_low ? 'var(--amber)' : loc.tone }"
               />
               <!-- Qty + unit -->
-              <span class="item-qty">{{ item.quantity }}<span v-if="item.unit" class="item-unit"> {{ item.unit }}</span></span>
+              <div v-if="!isRestricted" class="qty-stepper" @dragstart.stop.prevent>
+                <button
+                  class="step-btn" :disabled="item.quantity <= 0"
+                  :aria-label="$t('storage.decrease', { name: item.name })"
+                  @click.stop="stepQty(item, -1)"
+                >−</button>
+                <span class="item-qty">{{ item.quantity }}<span v-if="item.unit" class="item-unit"> {{ item.unit }}</span></span>
+                <button
+                  class="step-btn"
+                  :aria-label="$t('storage.increase', { name: item.name })"
+                  @click.stop="stepQty(item, 1)"
+                >+</button>
+              </div>
+              <span v-else class="item-qty">{{ item.quantity }}<span v-if="item.unit" class="item-unit"> {{ item.unit }}</span></span>
               <!-- Name + meta -->
               <div class="item-body">
                 <span class="item-name">{{ item.name }}</span>
                 <span v-if="item.quantity === 0" class="badge out-badge">{{ $t('storage.out') }}</span>
                 <span v-else-if="item.is_low" class="badge low-badge">{{ $t('storage.low') }}</span>
+                <span v-if="item.planned" class="badge planned-badge" :title="$t('storage.plannedHint')">{{ $t('storage.planned') }}</span>
                 <span v-if="item.added_by_name" class="item-meta">{{ $t('storage.addedBy', { name: item.added_by_name }) }}</span>
                 <span v-if="item.low_threshold > 0" class="item-meta">{{ $t('storage.alertAt', { n: item.low_threshold }) }}</span>
               </div>
               <!-- Hover actions -->
               <div class="item-actions">
+                <button
+                  v-if="!isRestricted"
+                  class="icon-btn sm" :class="{ on: item.planned }"
+                  :title="item.planned ? $t('storage.unmarkPlanned') : $t('storage.markPlanned')"
+                  :aria-pressed="item.planned"
+                  @click.stop="togglePlanned(item)"
+                >
+                  <AppIcon :d="I.calendar" :size="14" :sw="2" />
+                </button>
                 <button class="icon-btn sm" :title="$t('storage.addToList')" @click.stop="pushItemToList(item)">
                   <AppIcon :d="I.cart" :size="14" :sw="2" />
                 </button>
-                <button class="icon-btn sm" :title="$t('global.edit')" @click.stop="openEditItem(item)">
+                <button v-if="!isRestricted" class="icon-btn sm" :title="$t('global.edit')" @click.stop="openEditItem(item)">
                   <AppIcon :d="I.pencil" :size="14" :sw="2" />
                 </button>
-                <button class="icon-btn sm danger" :title="$t('global.delete')" @click.stop="deleteItem(item.id)">
+                <button v-if="!isRestricted" class="icon-btn sm danger" :title="$t('global.delete')" @click.stop="deleteItem(item)">
                   <AppIcon :d="I.trash" :size="14" :sw="2" />
                 </button>
               </div>
@@ -185,13 +242,22 @@
             </div>
             <div class="field-col">
               <label class="field-label">{{ $t('storage.unit') }}</label>
-              <input v-model="itemEditor.unit" class="field" placeholder="kg / pcs / L…" />
+              <input v-model="itemEditor.unit" class="field" :placeholder="$t('storage.unitPlaceholder')" />
             </div>
           </div>
 
           <!-- Low threshold -->
           <label class="field-label">{{ $t('storage.lowAt') }}</label>
           <input v-model.number="itemEditor.low_threshold" type="number" min="0" class="field" />
+
+          <!-- Planned -->
+          <div class="planned-row">
+            <div class="planned-text">
+              <div class="planned-title">{{ $t('storage.plannedFor') }}</div>
+              <div class="planned-hint">{{ $t('storage.plannedHint') }}</div>
+            </div>
+            <ToggleSwitch v-model="itemEditor.planned" />
+          </div>
 
           <div v-if="itemEditor.error" class="field-error">{{ itemEditor.error }}</div>
 
@@ -299,33 +365,30 @@
       </div>
     </Teleport>
 
-    <!-- ── Toast ──────────────────────────────────────────────── -->
-    <Teleport to="body">
-      <Transition name="toast">
-        <div v-if="toastMsg" class="toast">{{ toastMsg }}</div>
-      </Transition>
-    </Teleport>
-
   </div>
 </template>
 
 <script setup>
-import { ref, computed, watch, onMounted } from 'vue'
+import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useStorageStore }   from '../stores/storage'
 import { useHouseholdStore } from '../stores/household'
 import { useAuthStore }      from '../stores/auth'
 import { avatarColor }       from '../stores/auth'
 import { api }               from '../stores/api'
+import { useToast }          from '../composables/useToast'
+import { useEscape }         from '../composables/useEscape'
 import AppIcon from '../components/AppIcon.vue'
 import Avatar  from '../components/Avatar.vue'
 import Pill    from '../components/Pill.vue'
+import ToggleSwitch from '../components/ToggleSwitch.vue'
 import { I }   from '../components/icons.js'
 
 const { t } = useI18n()
 const storage = useStorageStore()
 const hh      = useHouseholdStore()
 const auth    = useAuthStore()
+const { toast, toastUndo } = useToast()
 
 // ── Constants ──────────────────────────────────────────────────────────────
 const LOC_ICONS = ['shelf', 'fridge', 'freezer', 'pantry', 'cooler', 'basket', 'box']
@@ -338,6 +401,9 @@ const hhColor      = computed(() => avatarColor(hh.current?.id))
 
 // ── Filter state ───────────────────────────────────────────────────────────
 const filterLocId = ref(null)
+const plannedOnly = ref(false)
+const searchQuery = ref('')
+const loading     = ref(true)
 
 // ── Drag & drop between locations ─────────────────────────────────────────
 const dragItemId  = ref(null)
@@ -353,17 +419,96 @@ async function onDropLoc(locId) {
   try {
     await storage.updateItem(id, { location_id: locId })
     toast(t('storage.itemUpdated'))
-  } catch (e) { toast(e.message) }
+  } catch (e) { toast(e.message, { tone: 'error' }) }
 }
 
 // ── Derived item helpers ───────────────────────────────────────────────────
+// Items passing the planned + search filters (location filter applied separately)
+const matchingItems = computed(() => {
+  const q = searchQuery.value.trim().toLowerCase()
+  return storage.items.filter(i =>
+    (!plannedOnly.value || i.planned) &&
+    (!q || (i.name || '').toLowerCase().includes(q))
+  )
+})
+
 function itemsForLoc(locId) {
-  return storage.items.filter(i => i.location_id === locId)
+  return matchingItems.value.filter(i => i.location_id === locId)
+}
+
+const plannedCount = computed(() => storage.items.filter(i => i.planned).length)
+
+// ── Inline quantity stepper ───────────────────────────────────────────────
+// Optimistic: the row updates immediately, the PATCH is debounced so rapid
+// taps collapse into one request carrying the final value.
+const qtyTimers  = new Map()   // item id → debounce timer
+const qtyTarget  = new Map()   // item id → latest quantity the user asked for
+const qtyServer  = new Map()   // item id → last quantity confirmed by the server
+
+function _setLocalQty(id, qty) {
+  const it = storage.items.find(i => i.id === id)
+  if (!it) return
+  it.quantity = qty
+  it.is_low   = it.low_threshold > 0 && qty <= it.low_threshold
+}
+
+function stepQty(item, delta) {
+  const id   = item.id
+  const next = Math.max(0, (qtyTarget.get(id) ?? item.quantity) + delta)
+  if (!qtyServer.has(id)) qtyServer.set(id, item.quantity)
+  qtyTarget.set(id, next)
+  _setLocalQty(id, next)
+  clearTimeout(qtyTimers.get(id))
+  qtyTimers.set(id, setTimeout(() => flushQty(id), 400))
+}
+
+async function flushQty(id) {
+  qtyTimers.delete(id)
+  const sent = qtyTarget.get(id)
+  if (sent === undefined) return
+  try {
+    await storage.updateItem(id, { quantity: sent })
+    qtyServer.set(id, sent)
+    const latest = qtyTarget.get(id)
+    if (latest !== sent) {
+      // More taps arrived while the request was in flight — the store just
+      // overwrote the row with `sent`; put the newer value back.
+      _setLocalQty(id, latest)
+    } else if (!qtyTimers.has(id)) {
+      qtyTarget.delete(id)
+      qtyServer.delete(id)
+    }
+  } catch (e) {
+    clearTimeout(qtyTimers.get(id))
+    qtyTimers.delete(id)
+    _setLocalQty(id, qtyServer.get(id))
+    qtyTarget.delete(id)
+    qtyServer.delete(id)
+    toast(e.message, { tone: 'error' })
+  }
+}
+
+// Leaving the view (or switching household, which re-mounts it) must not drop
+// a pending quantity change.
+onBeforeUnmount(() => {
+  for (const [id, timer] of qtyTimers) { clearTimeout(timer); flushQty(id) }
+})
+
+async function togglePlanned(item) {
+  const next = !item.planned
+  try {
+    await storage.updateItem(item.id, { planned: next })
+    toast(next ? t('storage.markedPlanned') : t('storage.unmarkedPlanned'))
+  } catch (e) { toast(e.message, { tone: 'error' }) }
 }
 
 const visibleLocations = computed(() => {
-  if (filterLocId.value === null) return storage.locations
-  return storage.locations.filter(l => l.id === filterLocId.value)
+  let locs = filterLocId.value === null
+    ? storage.locations
+    : storage.locations.filter(l => l.id === filterLocId.value)
+  // While searching, hide locations without a match
+  if (searchQuery.value.trim()) locs = locs.filter(l => itemsForLoc(l.id).length)
+  return locs
 })
 
 const totalItems = computed(() => storage.items.length)
@@ -374,32 +519,37 @@ const lowItems = computed(() =>
 
 // ── Load ───────────────────────────────────────────────────────────────────
 async function loadAll() {
-  if (!hh.current) return
-  try { await storage.load(hh.current.id) } catch (e) { /* silent */ }
+  if (!hh.current) { loading.value = false; return }
+  try { await storage.load(hh.current.id) }
+  catch (e) { toast(e.message, { tone: 'error' }) }
+  finally { loading.value = false }
 }
 
-watch(() => hh.current?.id, () => { filterLocId.value = null; loadAll() }, { immediate: true })
+watch(() => hh.current?.id, () => {
+  filterLocId.value = null; plannedOnly.value = false; searchQuery.value = ''
+  loadAll()
+}, { immediate: true })
 
-// ── Toast ──────────────────────────────────────────────────────────────────
-const toastMsg = ref('')
-let toastTimer = null
-function toast(msg) {
-  toastMsg.value = msg
-  clearTimeout(toastTimer)
-  toastTimer = setTimeout(() => { toastMsg.value = '' }, 2800)
-}
+useEscape(() => {
+  if (itemEditor.value.open) { itemEditor.value.open = false; return true }
+  if (locMgr.value.open)     { locMgr.value.open = false; return true }
+})
 
 // ── Add low items to shopping list ────────────────────────────────────────
 async function addLowToList() {
   if (!hh.current) return
+  let added = 0
   try {
     for (const item of lowItems.value) {
       await api(`/households/${hh.current.id}/items`, 'POST', {
         name: `${item.name}${item.unit ? ' (' + item.unit + ')' : ''}`,
       })
+      added++
     }
-    toast(t('storage.itemAdded'))
-  } catch (e) { /* silent */ }
+    toast(t('storage.addedToList', { n: added }, added))
+  } catch (e) {
+    toast(added ? t('storage.addedSomeToList', { n: added, error: e.message }) : e.message, { tone: 'error' })
+  }
 }
 
 async function pushItemToList(item) {
@@ -408,21 +558,21 @@ async function pushItemToList(item) {
     await api(`/households/${hh.current.id}/items`, 'POST', {
       name: `${item.name}${item.unit ? ' (' + item.unit + ')' : ''}`,
     })
-    toast(t('storage.itemAdded'))
-  } catch (e) { /* silent */ }
+    toast(t('storage.addedToList', { n: 1 }, 1))
+  } catch (e) { toast(e.message, { tone: 'error' }) }
 }
 
 // ── Item editor ────────────────────────────────────────────────────────────
 const itemEditor = ref({
   open: false, id: null, saving: false, error: '',
-  name: '', location_id: null, quantity: 0, unit: '', low_threshold: 0,
+  name: '', location_id: null, quantity: 0, unit: '', low_threshold: 0, planned: false,
 })
 
 function openAddItem(locId) {
   itemEditor.value = {
     open: true, id: null, saving: false, error: '',
     name: '', location_id: locId ?? (storage.locations[0]?.id ?? null),
-    quantity: 0, unit: '', low_threshold: 0,
+    quantity: 0, unit: '', low_threshold: 0, planned: false,
   }
 }
 
@@ -434,13 +584,17 @@ function openEditItem(item) {
     quantity: item.quantity,
     unit: item.unit || '',
     low_threshold: item.low_threshold || 0,
+    planned: item.planned,
   }
 }
 
 async function saveItem() {
   const ed = itemEditor.value
-  if (!ed.name.trim()) { ed.error = t('storage.itemName'); return }
-  if (!ed.location_id) { ed.error = t('storage.location'); return }
+  const isCount = v => Number.isInteger(v) && v >= 0
+  if (!ed.name.trim())              { ed.error = t('storage.errNameRequired'); return }
+  if (!ed.location_id)              { ed.error = t('storage.errLocationRequired'); return }
+  if (!isCount(ed.quantity))        { ed.error = t('storage.errQuantity'); return }
+  if (!isCount(ed.low_threshold))   { ed.error = t('storage.errLowThreshold'); return }
   ed.saving = true; ed.error = ''
   try {
     const payload = {
@@ -449,6 +603,7 @@ async function saveItem() {
       quantity: ed.quantity,
       unit: ed.unit,
       low_threshold: ed.low_threshold,
+      planned: ed.planned,
     }
     if (ed.id) {
       await storage.updateItem(ed.id, payload)
@@ -459,17 +614,25 @@ async function saveItem() {
     }
     itemEditor.value.open = false
   } catch (e) {
-    ed.error = e.message || 'Error'
+    ed.error = e.message || t('global.error')
   } finally {
     ed.saving = false
   }
 }
 
-async function deleteItem(id) {
-  try {
-    await storage.removeItem(id)
-    toast(t('storage.itemRemoved'))
-  } catch (e) { /* silent */ }
+function deleteItem(item) {
+  // Send any pending stepper change first so it doesn't PATCH a deleted row
+  if (qtyTimers.has(item.id)) { clearTimeout(qtyTimers.get(item.id)); flushQty(item.id) }
+  const idx = storage.items.findIndex(i => i.id === item.id)
+  if (idx === -1) return
+  const [removed] = storage.items.splice(idx, 1)
+  toastUndo(t('storage.itemRemovedNamed', { name: removed.name }), {
+    commit: () => api(`/storage/items/${removed.id}`, 'DELETE'),
+    revert: () => {
+      if (storage.items.some(i => i.id === removed.id)) return
+      storage.items.splice(Math.min(idx, storage.items.length), 0, removed)
+    },
+  })
 }
 
 // ── Location manager ───────────────────────────────────────────────────────
@@ -544,7 +707,7 @@ async function saveLocations() {
     filterLocId.value = null
     await loadAll()
   } catch (e) {
-    mgr.error = e.message || 'Error'
+    mgr.error = e.message || t('global.error')
   } finally {
     mgr.saving = false
   }
@@ -696,7 +859,23 @@ async function saveLocations() {
   transition: border-color 120ms;
 }
 .item-row:hover { border-color: var(--border-hi); }
-.item-row:hover .item-actions { opacity: 1; pointer-events: auto; }
+.item-row:hover .item-actions,
+.item-row:focus-within .item-actions { opacity: 1; pointer-events: auto; }
+
+.qty-stepper { display: flex; align-items: center; gap: 2px; flex-shrink: 0; }
+.qty-stepper .item-qty { min-width: 28px; text-align: center; }
+.step-btn {
+  width: 24px; height: 24px; border-radius: 6px;
+  display: flex; align-items: center; justify-content: center;
+  font-family: var(--font-mono); font-size: 14px; font-weight: 600; line-height: 1;
+  color: var(--text-dim); background: var(--surface-hi);
+  cursor: pointer; transition: background 0.12s, color 0.12s;
+}
+.step-btn:hover:not(:disabled) { color: var(--text); background: var(--border-hi); }
+.step-btn:disabled { opacity: 0.35; cursor: default; }
+@media (hover: none) {
+  .step-btn { width: 32px; height: 32px; }
+}
 .item-row[draggable="true"] { cursor: grab; }
 .item-row[draggable="true"]:active { cursor: grabbing; }
 
@@ -732,11 +911,31 @@ async function saveLocations() {
 }
 .low-badge { background: var(--amber-bg); color: var(--amber); }
 .out-badge { background: var(--danger-bg); color: var(--danger); }
+.planned-badge { background: var(--accent-dim); color: var(--accent); }
+
+.item-row.is-planned { border-color: color-mix(in srgb, var(--accent) 35%, var(--border)); }
+.item-row.is-planned:hover { border-color: color-mix(in srgb, var(--accent) 60%, var(--border)); }
+.icon-btn.on { color: var(--accent); background: var(--accent-dim); }
+
+/* ── Planned toggle in item editor ────────────────────────────────────────── */
+.planned-row {
+  display: flex; align-items: center; gap: 12px;
+  padding: 10px 12px; margin-top: 2px;
+  background: var(--bg2); border: 1px solid var(--border); border-radius: 10px;
+}
+.planned-text  { flex: 1; min-width: 0; }
+.planned-title { font-size: 13px; font-weight: 500; }
+.planned-hint  { font-size: 11.5px; color: var(--text-mute); margin-top: 2px; }
 
 .item-actions {
   display: flex; align-items: center; gap: 4px;
   opacity: 0; pointer-events: none;
   transition: opacity 120ms;
+}
+/* Touch devices have no hover — keep row actions visible. Must come after the
+   base rule above (same specificity). */
+@media (hover: none) {
+  .item-actions { opacity: 1; pointer-events: auto; }
 }
 
 /* ── Add to loc shortcut ──────────────────────────────────────────────────── */
@@ -866,14 +1065,26 @@ async function saveLocations() {
 .swatch:hover { transform: scale(1.15); }
 .swatch.active { border-color: var(--text); transform: scale(1.15); }
 
-/* ── Toast ────────────────────────────────────────────────────────────────── */
-.toast {
-  position: fixed; bottom: 28px; left: 50%; transform: translateX(-50%);
-  background: var(--surface-hi); border: 1px solid var(--border-hi);
-  padding: 9px 20px; border-radius: var(--r-pill);
-  font-size: 13px; font-weight: 500; color: var(--text);
-  box-shadow: 0 4px 16px rgba(0,0,0,0.4); z-index: 300; white-space: nowrap;
+/* ── Search ───────────────────────────────────────────────────────────────── */
+.search-bar {
+  display: flex; align-items: center; gap: 10px;
+  padding: 0 12px; margin-bottom: 12px;
+  border-radius: 10px;
+  background: var(--surface); border: 1px solid var(--border);
+  transition: border-color 0.15s;
 }
-.toast-enter-active, .toast-leave-active { transition: opacity 220ms, transform 220ms; }
-.toast-enter-from, .toast-leave-to { opacity: 0; transform: translateX(-50%) translateY(8px); }
+.search-bar:focus-within { border-color: var(--border-hi); }
+.search-icon { color: var(--text-mute); flex-shrink: 0; }
+.search-input {
+  flex: 1; min-width: 0; background: none; border: none; outline: none;
+  color: var(--text); font-size: 14px; padding: 9px 0; font-family: inherit;
+}
+.search-input::placeholder { color: var(--text-mute); }
+.search-input::-webkit-search-cancel-button { display: none; }
+.search-clear {
+  width: 22px; height: 22px; border-radius: 6px; flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center;
+  color: var(--text-mute); cursor: pointer;
+}
+.search-clear:hover { color: var(--text); background: var(--surface-hi); }
 </style>

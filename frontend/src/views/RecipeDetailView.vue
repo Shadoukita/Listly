@@ -221,8 +221,10 @@ import AppButton from '../components/AppButton.vue'
 import AppIcon from '../components/AppIcon.vue'
 import ToggleRow from '../components/ToggleRow.vue'
 import { I } from '../components/icons.js'
+import { useToast } from '../composables/useToast'
 
 const { t }   = useI18n()
+const { toast } = useToast()
 const route   = useRoute()
 const router  = useRouter()
 const auth    = useAuthStore()
@@ -377,7 +379,7 @@ async function onFavorite() {
   try {
     const isFav = await recipes.toggleFavorite(recipe.value.id)
     recipe.value = { ...recipe.value, is_favorited: isFav }
-  } catch(e) {}
+  } catch (e) { toast(e.message, { tone: 'error' }) }
   finally { favPending.value = false }
 }
 
@@ -386,7 +388,7 @@ async function toggleVisibility(val) {
   try {
     const updated = await recipes.update(recipe.value.id, { is_public: val })
     recipe.value = { ...recipe.value, is_public: updated.is_public }
-  } catch(e) {}
+  } catch (e) { toast(e.message, { tone: 'error' }) }
 }
 
 async function deleteRecipe() {
@@ -395,7 +397,7 @@ async function deleteRecipe() {
   try {
     await recipes.remove(recipe.value.id)
     router.replace('/recipes')
-  } catch(e) {}
+  } catch (e) { toast(e.message, { tone: 'error' }) }
 }
 
 async function pushToList() {
@@ -412,14 +414,17 @@ async function pushToList() {
     await recipes.pushToList(recipe.value.id, items)
     pushed.value = true
     setTimeout(() => pushed.value = false, 3000)
-  } catch(e) {}
+  } catch (e) { toast(e.message, { tone: 'error' }) }
   finally { pushing.value = false }
 }
 
 onMounted(async () => {
   try {
     recipe.value = await recipes.get(route.params.id)
-  } catch(e) {}
+  } catch (e) {
+    // 404 / 403 fall through to the "not found" state; anything else is worth saying
+    if (e.status !== 404 && e.status !== 403) toast(e.message, { tone: 'error' })
+  }
   finally { loading.value = false }
 })
 </script>
