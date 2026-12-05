@@ -8,7 +8,7 @@ WSGI:         gunicorn "main:app"
 """
 import os
 
-from flask import Flask, abort, send_from_directory
+from flask import Flask, abort, jsonify, send_from_directory
 from flask_cors import CORS
 from werkzeug.middleware.proxy_fix import ProxyFix
 
@@ -71,6 +71,14 @@ def create_app() -> Flask:
 
     # Close the SQLite connection at the end of every request context
     app.teardown_appcontext(close_db)
+
+    # Field validation failures (core.validation) are client errors, not 500s
+    from core.validation import BadInput
+    from lang.lang_config import t
+
+    @app.errorhandler(BadInput)
+    def _bad_input(e):
+        return jsonify({"error": t(e.key)}), 400
 
     @app.after_request
     def _security_headers(resp):

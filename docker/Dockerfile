@@ -33,7 +33,8 @@ COPY --from=frontend-build /build/dist /frontend/dist
 RUN useradd --system --create-home --uid 10001 listly
 
 RUN mkdir -p /data/assets/recipes /data/assets/users \
-    && chown -R listly:listly /data /app
+    && chown -R listly:listly /data
+# /app stays root-owned: the app user must not be able to modify its own code
 
 COPY docker/entrypoint.py /usr/local/bin/docker-entrypoint.py
 # This repo is developed on Windows. If the entrypoint is ever checked out with

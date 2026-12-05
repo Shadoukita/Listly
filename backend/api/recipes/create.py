@@ -3,7 +3,8 @@ from flask import g, jsonify, request
 from api.recipes import bp
 from core.security import token_required
 from lang.lang_config import t
-from core.utils import get_member_role
+from core.utils import write_error
+from core.validation import BadInput, asset_url, int_field, str_field
 from db.session import get_db
 from db.models import recipe_dict
 
@@ -11,21 +12,24 @@ from db.models import recipe_dict
 @bp.post("/households/<int:hid>/recipes")
 @token_required
 def create_recipe(hid):
-    my_role = get_member_role(hid)
-    if not my_role:
-        return jsonify({"error": t("error.no_access")}), 403
-    if my_role == "restricted":
-        return jsonify({"error": t("error.no_access")}), 403
+    err = write_error(hid)
+    if err:
+        return jsonify({"error": t(err)}), 403
 
-    d    = (request.get_json(silent=True) or {})
-    name = d.get("name", "").strip()
+    d = request.get_json(silent=True)
+    if not isinstance(d, dict):
+        d = {}
+    # SQLite cannot bind objects/arrays — reject them up front instead of a 500
+    if any(isinstance(v, (dict, list)) for v in d.values()):
+        raise BadInput()
+    name = str_field(d.get("name"))
     if not name:
         return jsonify({"error": t("error.name_required")}), 400
 
     is_public = 0 if d.get("is_public") is False else 1
-    cal_raw       = d.get("calories")
-    calories      = int(cal_raw) if cal_raw not in (None, "") else None
+    calories      = int_field(d.get("calories"), nullable=True, minimum=0, round_floats=True)
     calories_unit = d.get("calories_unit") or "100g"
+    image_url     = asset_url(d.get("image_url"), "recipes")
     db  = get_db()
     cur = db.execute("""
         INSERT INTO recipes
@@ -35,7 +39,7 @@ def create_recipe(hid):
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     """, (
         hid, name,
-        d.get("description"), d.get("image_url"),
+        d.get("description"), image_url,
         d.get("prep_time"),   d.get("cook_time"),
         d.get("servings"),    d.get("difficulty"),
         d.get("source_url"),

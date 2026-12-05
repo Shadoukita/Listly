@@ -57,6 +57,8 @@ def storage_item_dict(r) -> dict:
     d["quantity"]      = int(d.get("quantity") or 0)
     d["low_threshold"] = int(d.get("low_threshold") or 0)
     d["is_low"]        = d["low_threshold"] > 0 and d["quantity"] <= d["low_threshold"]
+    # Defaults to false — `or 0` so a NULL from pre-migration rows maps to False
+    d["planned"]       = (d.get("planned") or 0) != 0
     return d
 
 

@@ -3,7 +3,8 @@ from flask import g, jsonify, request
 from api.storage import bp
 from core.security import token_required
 from lang.lang_config import t
-from core.utils import get_member_role, location_in_household
+from core.utils import location_in_household, write_error
+from core.validation import int_field, str_field
 from db.session import get_db
 from db.models import storage_item_dict
 
@@ -11,18 +12,18 @@ from db.models import storage_item_dict
 @bp.post("/households/<int:hid>/storage/items")
 @token_required
 def create_storage_item(hid):
-    role = get_member_role(hid)
-    if not role:
-        return jsonify({"error": t("error.no_access")}), 403
-    if role == "restricted":
-        return jsonify({"error": t("error.no_access")}), 403
+    err = write_error(hid)
+    if err:
+        return jsonify({"error": t(err)}), 403
 
-    d    = request.get_json(silent=True) or {}
-    name = (d.get("name") or "").strip()
+    d = request.get_json(silent=True)
+    if not isinstance(d, dict):
+        d = {}
+    name = str_field(d.get("name"), max_len=200)
     if not name:
         return jsonify({"error": t("error.name_required")}), 400
 
-    location_id = d.get("location_id")
+    location_id = int_field(d.get("location_id"), default=None)
     if not location_id:
         return jsonify({"error": t("error.not_found")}), 400
     # Must be a location of *this* household, not an arbitrary ID
@@ -33,14 +34,15 @@ def create_storage_item(hid):
     cur = db.execute(
         """
         INSERT INTO storage_items
-            (household_id, location_id, name, quantity, unit, low_threshold, added_by)
-        VALUES (?,?,?,?,?,?,?)
+            (household_id, location_id, name, quantity, unit, low_threshold, planned, added_by)
+        VALUES (?,?,?,?,?,?,?,?)
         """,
         (
             hid, location_id, name,
-            int(d.get("quantity") or 0),
-            d.get("unit", ""),
-            int(d.get("low_threshold") or 0),
+            int_field(d.get("quantity"), minimum=0),
+            str_field(d.get("unit"), max_len=40),
+            int_field(d.get("low_threshold"), minimum=0),
+            1 if d.get("planned") in (True, 1) else 0,
             g.current_user["id"],
         ),
     )

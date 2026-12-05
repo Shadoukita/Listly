@@ -33,6 +33,20 @@ def has_access(household_id: int) -> bool:
     return get_member_role(household_id) is not None
 
 
+def write_error(household_id: int) -> str | None:
+    """
+    None if the current user may change this household's content (member or
+    above); otherwise the i18n key to return with a 403. `restricted` is
+    view-only — every mutating route must call this, not just has_access().
+    """
+    role = get_member_role(household_id)
+    if not role:
+        return "error.no_access"
+    if ROLE_RANK.get(role, 0) < ROLE_RANK["member"]:
+        return "error.read_only_role"
+    return None
+
+
 def is_hh_admin(household_id: int) -> bool:
     """True if the current user is owner or admin of the household."""
     return ROLE_RANK.get(get_member_role(household_id) or "", 0) >= ROLE_RANK["admin"]

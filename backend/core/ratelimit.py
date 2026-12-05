@@ -3,22 +3,49 @@ Failed-login throttling, backed by SQLite so the counters are shared across
 Gunicorn workers (an in-process counter would be per-worker and trivially
 bypassed by hitting a different worker).
 
-Two independent keys are tracked:
-  user:<username>  — the real defence; strict threshold
+Three independent keys are tracked:
+  userip:<username>|<address> — the real defence; strict threshold. Scoped to
+                     the source address so a stranger hammering a username
+                     locks out only themselves, not the account's owner.
+  user:<username>  — distributed brute force against one account; a high
+                     ceiling, so locking a victim out takes a botnet, not a
+                     loop of 8 requests.
   ip:<address>     — catches spraying across many usernames; looser threshold,
                      because behind a reverse proxy every request can share one
                      source address (see TRUSTED_PROXY_COUNT in core/config).
 """
+import secrets
 import time
 
-_USER_MAX_FAILS = 8
-_IP_MAX_FAILS   = 30
-_WINDOW         = 300    # failures older than this start a fresh window
-_LOCKOUT        = 900    # how long a tripped key stays locked
+_USERIP_MAX_FAILS = 8
+_USER_MAX_FAILS   = 100
+_IP_MAX_FAILS     = 30
+_WINDOW           = 300    # failures older than this start a fresh window
+_LOCKOUT          = 900    # how long a tripped key stays locked
+
+_dummy_hash: str | None = None
+
+
+def login_keys(username: str, address: str) -> list[str]:
+    name = username.lower()
+    return [f"userip:{name}|{address}", f"user:{name}", f"ip:{address}"]
+
+
+def dummy_hash() -> str:
+    """A real hash of a random password, so unknown usernames cost the same time."""
+    global _dummy_hash
+    if _dummy_hash is None:
+        from core.security import hash_pw
+        _dummy_hash = hash_pw(secrets.token_hex(16))
+    return _dummy_hash
 
 
 def _limit_for(key: str) -> int:
-    return _IP_MAX_FAILS if key.startswith("ip:") else _USER_MAX_FAILS
+    if key.startswith("ip:"):
+        return _IP_MAX_FAILS
+    if key.startswith("userip:"):
+        return _USERIP_MAX_FAILS
+    return _USER_MAX_FAILS
 
 
 def locked_for(db, keys: list[str]) -> int:

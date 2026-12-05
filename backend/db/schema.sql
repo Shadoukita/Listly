@@ -155,6 +155,7 @@ CREATE TABLE IF NOT EXISTS storage_items (
     quantity      INTEGER NOT NULL DEFAULT 0,
     unit          TEXT DEFAULT '',
     low_threshold INTEGER DEFAULT 0,
+    planned       BOOLEAN DEFAULT FALSE,
     added_by      INTEGER REFERENCES users(id),
     created_at    TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at    TIMESTAMP DEFAULT CURRENT_TIMESTAMP

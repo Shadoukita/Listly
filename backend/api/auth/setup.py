@@ -5,6 +5,7 @@ from flask import jsonify, request
 from api.auth import bp
 from core.security import hash_pw, make_token
 from lang.lang_config import t
+from core.validation import str_field
 from db.session import get_db
 from db.models import udict
 
@@ -16,10 +17,12 @@ def setup():
     if row and row["setup_done"]:
         return jsonify({"error": t("error.setup_done")}), 400
 
-    d        = (request.get_json(silent=True) or {})
-    username = d.get("username", "").strip()
-    password = d.get("password", "")
-    endpoint = d.get("endpoint_url", "").strip().rstrip("/")
+    d = request.get_json(silent=True)
+    if not isinstance(d, dict):
+        d = {}
+    username = str_field(d.get("username"), max_len=150)
+    password = str_field(d.get("password"), strip=False, max_len=1024)
+    endpoint = str_field(d.get("endpoint_url"), max_len=500).rstrip("/")
 
     if not username or not password:
         return jsonify({"error": t("error.credentials_required")}), 400

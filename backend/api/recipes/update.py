@@ -4,6 +4,7 @@ from api.recipes import bp
 from core.security import token_required
 from lang.lang_config import t
 from core.utils import get_member_role, ROLE_RANK
+from core.validation import BadInput, asset_url, int_field, str_field
 from db.session import get_db
 from db.models import recipe_dict
 
@@ -29,13 +30,23 @@ def update_recipe(rid):
         if not my_role or ROLE_RANK.get(my_role, 0) < ROLE_RANK["member"]:
             return jsonify({"error": t("error.no_access")}), 403
 
-    d       = (request.get_json(silent=True) or {})
+    d = request.get_json(silent=True)
+    if not isinstance(d, dict):
+        d = {}
     updates = {f: d[f] for f in _ALLOWED_FIELDS if f in d}
+    # SQLite cannot bind objects/arrays — reject them up front instead of a 500
+    if any(isinstance(v, (dict, list)) for v in updates.values()):
+        raise BadInput()
+    if "name" in updates:
+        updates["name"] = str_field(updates["name"])
+        if not updates["name"]:
+            return jsonify({"error": t("error.name_required")}), 400
     if "is_public" in updates:
         updates["is_public"] = 1 if updates["is_public"] else 0
     if "calories" in updates:
-        cal = updates["calories"]
-        updates["calories"] = int(cal) if cal not in (None, "") else None
+        updates["calories"] = int_field(updates["calories"], nullable=True, minimum=0, round_floats=True)
+    if "image_url" in updates:
+        updates["image_url"] = asset_url(updates["image_url"], "recipes")
     if not updates:
         return jsonify(recipe_dict(row))
 
