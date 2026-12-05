@@ -7,23 +7,23 @@
       </div>
       <div class="left-body">
         <h1 class="tagline">
-          Shop together,<br>
-          <span class="tagline-dim">forget nothing.</span>
+          {{ $t('auth.tagline1') }}<br>
+          <span class="tagline-dim">{{ $t('auth.tagline2') }}</span>
         </h1>
         <p class="tagline-sub">
-          A self-hosted shopping list for households. Lives on your server, syncs across web and Android.
+          {{ $t('auth.taglineSub') }}
         </p>
         <div class="feature-list">
-          <div v-for="f in features" :key="f" class="feature-row">
+          <div v-for="f in FEATURES" :key="f" class="feature-row">
             <div class="feature-check">
               <AppIcon :d="I.check" :size="11" :sw="3" />
             </div>
-            <span>{{ f }}</span>
+            <span>{{ $t('auth.features.' + f) }}</span>
           </div>
         </div>
       </div>
       <div class="left-footer">
-        <span class="mono">Listly · Host it yourself</span>
+        <span class="mono">{{ $t('auth.footer') }}</span>
       </div>
     </div>
 
@@ -39,11 +39,7 @@ import Logo from './Logo.vue'
 import AppIcon from './AppIcon.vue'
 import { I } from './icons.js'
 
-const features = [
-  'Real-time sync across devices',
-  'Per-household invite codes',
-  'Built-in dark mode, modular by design',
-]
+const FEATURES = ['sync', 'invites', 'modular']   // keys under auth.features
 </script>
 
 <style scoped>

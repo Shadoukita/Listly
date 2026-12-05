@@ -7,11 +7,9 @@
         <button class="tab" :class="{ active: tab === 'register' }" @click="switchTab('register')">{{ $t('auth.register') }}</button>
       </div>
 
-      <h2 class="form-title">{{ tab === 'login' ? 'Welcome back.' : 'Create your account.' }}</h2>
+      <h2 class="form-title">{{ tab === 'login' ? $t('auth.loginTitle') : $t('auth.registerTitle') }}</h2>
       <p class="form-sub">
-        {{ tab === 'login'
-          ? 'Sign in to sync lists across your households.'
-          : "You'll need an invite link from your admin to register." }}
+        {{ tab === 'login' ? $t('auth.loginSub') : $t('auth.registerSub') }}
       </p>
 
       <div v-if="error" class="error-msg">{{ error }}</div>
@@ -26,7 +24,7 @@
               <AppIcon v-if="remember" :d="I.check" :size="11" :sw="3.5" />
             </div>
             <input type="checkbox" v-model="remember" hidden />
-            {{ $t('auth.stayLoggedIn') }} (30 days)
+            {{ $t('auth.stayLoggedIn') }} {{ $t('auth.thirtyDays') }}
           </label>
         </div>
         <AppButton :full="true" :disabled="loading" @click="login">{{ $t('auth.signIn') }}</AppButton>
@@ -37,7 +35,7 @@
         <div class="fields">
           <Field v-model="inviteToken" :label="$t('auth.inviteCode')" :placeholder="$t('auth.enterInviteCodePlaceholder')" :mono="true" @keydown.enter="validateToken" />
           <div v-if="tokenValid" class="token-valid">
-            <AppIcon :d="I.check" :size="14" :sw="3" /> Valid invite
+            <AppIcon :d="I.check" :size="14" :sw="3" /> {{ $t('auth.validInvite') }}
           </div>
         </div>
         <AppButton :full="true" :disabled="validating" @click="validateToken">
@@ -50,7 +48,7 @@
         <div class="fields">
           <Field v-model="inviteToken" :label="$t('auth.inviteCode')" :mono="true" disabled />
           <div class="token-valid">
-            <AppIcon :d="I.check" :size="14" :sw="3" /> Valid invite
+            <AppIcon :d="I.check" :size="14" :sw="3" /> {{ $t('auth.validInvite') }}
           </div>
           <Field v-model="regUsername" :label="$t('auth.username')" :placeholder="$t('auth.username')" autocomplete="username" @keydown.enter="register" />
           <Field v-model="regPassword" :label="$t('auth.password')" :placeholder="$t('auth.passwordMin')" type="password" autocomplete="new-password" @keydown.enter="register" />

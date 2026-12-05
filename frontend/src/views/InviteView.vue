@@ -8,7 +8,7 @@
       <div v-else-if="!valid" class="error-msg">{{ $t('auth.errors.invalidCode') }}</div>
       <template v-else>
         <div class="token-valid">
-          <AppIcon :d="I.check" :size="14" :sw="3" /> Valid invite
+          <AppIcon :d="I.check" :size="14" :sw="3" /> {{ $t('auth.validInvite') }}
         </div>
         <div v-if="error" class="error-msg">{{ error }}</div>
         <div class="fields">

@@ -15,7 +15,10 @@ function defaultModuleData() {
 
 export function avatarColor(userId) {
   const colors = ['#c79bff','#ffb86b','#7cf2a0','#9bd9ff','#ff9ec7','#ffd166']
-  return colors[((userId || 0) - 1) % colors.length]
+  // Deleted users have a NULL id — map them to a stable colour instead of
+  // colors[-1] (undefined). The double modulo keeps the index non-negative.
+  const n = Number(userId) || 0
+  return colors[(((n - 1) % colors.length) + colors.length) % colors.length]
 }
 
 export const useAuthStore = defineStore('auth', () => {

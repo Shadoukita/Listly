@@ -8,8 +8,9 @@
         </div>
         <div class="hh-info">
           <div class="hh-name-row">
-            <span class="hh-name">{{ hh.current?.name || 'Household' }}</span>
-            <Pill v-if="auth.isAdmin" tone="accent">Admin</Pill>
+            <span class="hh-name">{{ hh.current?.name || $t('recipes.householdFallback') }}</span>
+            <Pill v-if="hh.myRole === 'owner'" tone="amber">{{ $t('household.roles.owner') }}</Pill>
+            <Pill v-else-if="hh.myRole === 'admin'" tone="accent">{{ $t('household.roles.admin') }}</Pill>
           </div>
           <div class="mono">{{ $t('household.memberCount', { count: memberCount }) }}</div>
         </div>
@@ -22,7 +23,7 @@
       >
         <AppIcon :d="I.shuffle" :size="14" :sw="2" /> {{ $t('recipes.random') }}
       </button>
-      <router-link v-if="hh.current" to="/recipes/new" class="new-btn">
+      <router-link v-if="hh.current && !isRestricted" to="/recipes/new" class="new-btn">
         <AppIcon :d="I.plus" :size="14" :sw="2.2" /> {{ $t('recipes.newRecipe') }}
       </router-link>
     </div>
@@ -48,7 +49,7 @@
       <!-- Title row -->
       <div class="title-row">
         <div>
-          <div class="mono">{{ $t('recipes.title') }} · {{ filtered.length }}{{ activeTab !== 'all' ? ' · ' + recipes.allItems.length + ' total' : '' }}</div>
+          <div class="mono">{{ $t('recipes.title') }} · {{ filtered.length }}{{ activeTab !== 'all' ? ' · ' + $t('recipes.totalCount', { n: recipes.allItems.length }) : '' }}</div>
           <h1 class="page-title">{{ $t('recipes.cookbook') }}</h1>
           <p class="page-sub">{{ $t('recipes.cookbookDesc') }}</p>
         </div>
@@ -99,12 +100,12 @@
             <button
               class="view-btn" :class="{ active: sortBy === 'cal-asc' }"
               @click="sortBy = sortBy === 'cal-asc' ? '' : 'cal-asc'"
-              title="Lowest first"
+              :title="$t('recipes.lowestFirst')"
             >↑</button>
             <button
               class="view-btn" :class="{ active: sortBy === 'cal-desc' }"
               @click="sortBy = sortBy === 'cal-desc' ? '' : 'cal-desc'"
-              title="Highest first"
+              :title="$t('recipes.highestFirst')"
             >↓</button>
           </div>
         </div>
@@ -139,7 +140,7 @@
         <div class="empty-title">{{ searchQuery ? $t('recipes.noSearchResults') : $t('recipes.noRecipesTitle') }}</div>
         <p class="empty-sub">{{ searchQuery ? $t('recipes.noSearchResultsDesc', { q: searchQuery }) : $t('recipes.noRecipesDesc') }}</p>
         <AppButton v-if="searchQuery" size="sm" @click="searchQuery = ''">{{ $t('recipes.clearSearch') }}</AppButton>
-        <router-link v-else to="/recipes/new">
+        <router-link v-else-if="!isRestricted" to="/recipes/new">
           <AppButton size="sm">
             <AppIcon :d="I.plus" :size="14" :sw="2.2" /> {{ $t('recipes.newRecipe') }}
           </AppButton>
@@ -167,6 +168,8 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
+import { useI18n } from 'vue-i18n'
+import { useToast } from '../composables/useToast'
 import { useAuthStore, avatarColor } from '../stores/auth'
 import { useHouseholdStore } from '../stores/household'
 import { useRecipeStore } from '../stores/recipes'
@@ -178,6 +181,8 @@ import { I } from '../components/icons.js'
 import RecipeCard from '../components/RecipeCard.vue'
 
 const router  = useRouter()
+const { t }   = useI18n()
+const { toast } = useToast()
 const auth    = useAuthStore()
 const hh      = useHouseholdStore()
 const recipes = useRecipeStore()
@@ -192,11 +197,16 @@ const selecting  = ref(false)
 const selectedIds = ref(new Set())
 const deleting   = ref(false)
 
-const PALETTE = ['#c79bff','#ffb86b','#7cf2a0','#9bd9ff','#ff9ec7','#ffd166']
-const hhColor = computed(() => {
-  const id = hh.current?.id || 1
-  return PALETTE[(id - 1) % PALETTE.length]
-})
+const hhColor = computed(() => avatarColor(hh.current?.id || 1))
+
+// Restricted members can't create recipes (backend returns 403)
+const isRestricted = computed(() => !!hh.current && hh.myRank <= hh.ROLE_RANK.restricted)
+
+// A malformed tags_json (e.g. from an import) must not break the whole list
+function parseTags(r) {
+  if (!r.tags_json) return []
+  try { const v = JSON.parse(r.tags_json); return Array.isArray(v) ? v : [] } catch { return [] }
+}
 
 const memberCount = computed(() => hh.current?.member_count || hh.current?.members?.length || 0)
 
@@ -205,7 +215,7 @@ const myHouseholdIds = computed(() => new Set(hh.households.map(h => h.id)))
 const allTags = computed(() => {
   const set = new Set()
   recipes.allItems.forEach(r => {
-    const tags = r.tags_json ? JSON.parse(r.tags_json) : []
+    const tags = parseTags(r)
     tags.forEach(t => set.add(t))
   })
   return [...set]
@@ -223,7 +233,7 @@ const filtered = computed(() => {
     list = list.filter(r => r.is_favorited)
   }
   if (activeTag.value) list = list.filter(r => {
-    const tags = r.tags_json ? JSON.parse(r.tags_json) : []
+    const tags = parseTags(r)
     return tags.includes(activeTag.value)
   })
   const q = searchQuery.value.trim().toLowerCase()
@@ -231,7 +241,7 @@ const filtered = computed(() => {
     list = list.filter(r => {
       if ((r.name || '').toLowerCase().includes(q)) return true
       if ((r.description || '').toLowerCase().includes(q)) return true
-      const tags = r.tags_json ? JSON.parse(r.tags_json) : []
+      const tags = parseTags(r)
       if (tags.some(t => t.toLowerCase().includes(q))) return true
       return false
     })
@@ -266,11 +276,19 @@ function exitSelection() {
 }
 
 async function deleteSelected() {
-  if (!selectedIds.value.size || deleting.value) return
+  const n = selectedIds.value.size
+  if (!n || deleting.value) return
+  if (!window.confirm(t('recipes.bulkDeleteConfirm', { n }, n))) return
   deleting.value = true
   try {
-    await recipes.bulkRemove([...selectedIds.value])
+    const res = await recipes.bulkRemove([...selectedIds.value])
+    const done = res?.deleted?.length ?? n
+    toast(t('recipes.bulkDeleted', { n: done }, done))
+    // Some may be skipped (e.g. no permission in that household)
+    if (done < n) toast(t('recipes.bulkDeletePartial', { n: done, total: n }), { tone: 'error' })
     exitSelection()
+  } catch (e) {
+    toast(e.message, { tone: 'error' })
   } finally {
     deleting.value = false
   }
@@ -284,7 +302,7 @@ function openRandom() {
 }
 
 onMounted(async () => {
-  try { await recipes.loadAll() } catch(e) {}
+  try { await recipes.loadAll() } catch (e) { toast(e.message, { tone: 'error' }) }
   loading.value = false
 })
 </script>

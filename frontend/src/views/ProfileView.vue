@@ -1,8 +1,8 @@
 <template>
   <div class="profile-view">
     <div class="topbar">
-      <div class="mono">Profile</div>
-      <h1 class="page-title">Your account.</h1>
+      <div class="mono">{{ $t('profile.title') }}</div>
+      <h1 class="page-title">{{ $t('profile.heading') }}</h1>
     </div>
 
     <div class="content">
@@ -12,7 +12,7 @@
           class="avatar-upload"
           @mouseenter="avatarHover = true"
           @mouseleave="avatarHover = false"
-          title="Change photo"
+          :title="$t('profile.changePhoto')"
         >
           <Avatar :name="auth.user?.display_name || auth.user?.username" :src="profileImage || ''" :color="userColor" :size="68" />
           <div v-if="avatarUploading" class="avatar-dim">
@@ -32,14 +32,14 @@
             <h2 class="profile-name">{{ auth.user?.display_name || auth.user?.username }}</h2>
             <Pill v-if="auth.isAdmin" tone="accent">Admin</Pill>
           </div>
-          <div class="mono">@{{ auth.user?.username }} · joined {{ joinDate }}</div>
+          <div class="mono">@{{ auth.user?.username }}<template v-if="joinDate"> · {{ $t('profile.joined', { date: joinDate }) }}</template></div>
         </div>
       </div>
 
       <!-- Display name -->
       <section class="card">
         <div class="card-header">
-          <h3>Display name</h3>
+          <h3>{{ $t('profile.displayName') }}</h3>
           <p class="card-hint">{{ $t('profile.displayNameDesc') }}</p>
         </div>
         <div v-if="nameError" class="error-msg">{{ nameError }}</div>
@@ -89,12 +89,14 @@
 import { ref, computed, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAuthStore, avatarColor } from '../stores/auth'
+import { useToast } from '../composables/useToast'
 import Avatar from '../components/Avatar.vue'
 import Pill from '../components/Pill.vue'
 import Field from '../components/Field.vue'
 import AppButton from '../components/AppButton.vue'
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
+const { toast } = useToast()
 const auth  = useAuthStore()
 
 const profileImage    = ref('')
@@ -112,7 +114,7 @@ const pwSaved     = ref(false)
 const userColor = computed(() => avatarColor(auth.user?.id))
 const joinDate  = computed(() => {
   if (!auth.user?.created_at) return ''
-  return new Date(auth.user.created_at).toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' })
+  return new Date(auth.user.created_at).toLocaleDateString(locale.value, { month: 'long', day: 'numeric', year: 'numeric' })
 })
 
 onMounted(() => {
@@ -135,13 +137,15 @@ async function onAvatarChange(e) {
       headers: token ? { Authorization: `Bearer ${token}` } : {},
       body: fd,
     })
-    const data = await res.json()
-    if (data.url) {
+    let data = null
+    try { data = await res.json() } catch (_) { /* non-JSON error page */ }
+    if (!res.ok) throw new Error(data?.error || t('profile.photoUploadFailed'))
+    if (data?.url) {
       profileImage.value = data.url
       await auth.updateProfile({ profile_image: data.url })
     }
-  } catch(err) {
-    console.error('Avatar upload failed', err)
+  } catch (err) {
+    toast(err.message || t('profile.photoUploadFailed'), { tone: 'error' })
   } finally {
     avatarUploading.value = false
     e.target.value = ''

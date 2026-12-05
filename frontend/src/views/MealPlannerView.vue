@@ -27,7 +27,7 @@
     <!-- ── Title + view switch ─────────────────────────────────── -->
     <div class="title-row">
       <div>
-        <div class="mono dim">{{ $t('mealplanner.title') }} · {{ visibleCount }} {{ visibleCount === 1 ? $t('mealplanner.plan') : $t('mealplanner.plans') }}{{ scope === 'household' ? ' · everyone' : '' }}</div>
+        <div class="mono dim">{{ $t('mealplanner.title') }} · {{ $t('mealplanner.planCount', { n: visibleCount }, visibleCount) }}{{ scope === 'household' ? ' · ' + $t('mealplanner.everyone') : '' }}</div>
         <h1 class="page-heading">{{ $t('mealplanner.heading') }}</h1>
       </div>
       <div class="seg-ctrl">
@@ -61,7 +61,7 @@
           {{ $t('mealplanner.addPlan') }}
         </button>
       </template>
-      <Pill v-if="readOnly">{{ $t('mealplanner.readonly') }}</Pill>
+      <Pill v-if="readOnly">{{ isRestricted && scope !== 'household' ? $t('mealplanner.readonlyRestricted') : $t('mealplanner.readonly') }}</Pill>
     </div>
 
     <!-- ── Selection bar ─────────────────────────────────────── -->
@@ -90,19 +90,22 @@
           @contextmenu.prevent="!readOnly && !selecting && openEditor({ date: ymd(cursor) })"
         >
           <div class="day-badge" :class="{ today: isToday(cursor) }">
-            <span class="day-badge-dow">{{ DOW_SHORT[cursor.getDay()] }}</span>
+            <span class="day-badge-dow">{{ dowShort(cursor) }}</span>
             <span class="day-badge-num">{{ cursor.getDate() }}</span>
           </div>
           <div>
             <div class="day-long-label">{{ fmtDayLong(cursor) }}</div>
             <div class="mono dim">
-              <span v-if="isToday(cursor)" class="accent-text">Today · </span>
-              {{ plansForDay(cursor).length }} {{ plansForDay(cursor).length === 1 ? $t('mealplanner.plan') : $t('mealplanner.plans') }}
+              <span v-if="isToday(cursor)" class="accent-text">{{ $t('mealplanner.today') }} · </span>
+              {{ $t('mealplanner.planCount', { n: plansForDay(cursor).length }, plansForDay(cursor).length) }}
             </div>
           </div>
         </div>
 
-        <div v-if="plansForDay(cursor).length === 0" class="empty-day">
+        <div v-if="loading" class="empty-day">
+          <p class="mono dim">{{ $t('global.loading') }}</p>
+        </div>
+        <div v-else-if="plansForDay(cursor).length === 0" class="empty-day">
           <div class="empty-icon"><AppIcon :d="I.calendar" :size="22" :sw="1.6" /></div>
           <p>{{ readOnly ? $t('mealplanner.noPlansDay') : $t('mealplanner.emptyDay') }}</p>
           <button v-if="!readOnly" class="primary-btn" @click="openEditor({ date: ymd(cursor) })">
@@ -139,7 +142,7 @@
           @contextmenu.prevent="!readOnly && !selecting && openEditor({ date: ymd(d) })"
         >
           <button class="week-col-header" @click="pickDay(d)">
-            <span class="week-dow" :class="{ today: isToday(d) }">{{ DOW_SHORT[d.getDay()] }}</span>
+            <span class="week-dow" :class="{ today: isToday(d) }">{{ dowShort(d) }}</span>
             <span class="week-num" :class="{ today: isToday(d) }">{{ d.getDate() }}</span>
             <span class="flex1" />
             <span v-if="plansForDay(d).length" class="mono dim" :class="{ 'accent-text': isToday(d) }">{{ plansForDay(d).length }}</span>
@@ -207,13 +210,6 @@
       </div>
 
     </div><!-- /body-scroll -->
-
-    <!-- ── Toast ─────────────────────────────────────────────── -->
-    <Transition name="toast">
-      <div v-if="toastMsg" class="toast">
-        <span class="toast-dot" />{{ toastMsg }}
-      </div>
-    </Transition>
 
     <!-- ── Modals ─────────────────────────────────────────────── -->
     <Teleport to="body">
@@ -331,7 +327,7 @@
           <div class="detail-tone-bar" :style="{ background: detailTone }" />
           <div class="detail-header">
             <div class="detail-glyph" :style="{ background: `${detailTone}22`, color: detailTone }">
-              <template v-if="detail.kind === 'recipe'">{{ (detail.recipe_name || 'R')[0].toUpperCase() }}</template>
+              <template v-if="detail.kind === 'recipe' && !detailRecipeDeleted">{{ (detail.recipe_name || 'R')[0].toUpperCase() }}</template>
               <AppIcon v-else :d="I.note" :size="20" :sw="1.8" />
             </div>
             <div class="flex1" style="min-width:0">
@@ -341,7 +337,7 @@
                 </Pill>
                 <span class="mono dim">{{ fmtDayLong(new Date(detail.plan_date + 'T00:00:00')) }}</span>
               </div>
-              <h2 class="detail-title">{{ detail.kind === 'recipe' ? detail.recipe_name : detail.title }}</h2>
+              <h2 class="detail-title" :class="{ 'is-deleted': detailRecipeDeleted }">{{ detail.kind === 'recipe' ? (detailRecipeDeleted ? $t('mealplanner.recipeDeleted') : detail.recipe_name) : detail.title }}</h2>
             </div>
             <button class="icon-btn" @click="detail = null"><AppIcon :d="I.x" :size="16" /></button>
           </div>
@@ -368,7 +364,7 @@
             </div>
           </div>
           <div class="modal-footer">
-            <button v-if="detail.kind === 'recipe'" class="ghost-btn"
+            <button v-if="detail.kind === 'recipe' && !detailRecipeDeleted" class="ghost-btn"
               @click="$router.push('/recipes/' + detail.recipe_id)">
               <AppIcon :d="I.external" :size="15" :sw="2" /> {{ $t('mealplanner.openRecipe') }}
             </button>
@@ -376,7 +372,7 @@
               <AppIcon :d="I.trash" :size="15" :sw="2" /> {{ $t('global.delete') }}
             </button>
             <span class="flex1" />
-            <Pill v-if="readOnly">{{ $t('mealplanner.readonly') }}</Pill>
+            <Pill v-if="readOnly">{{ isRestricted && scope !== 'household' ? $t('mealplanner.readonlyRestricted') : $t('mealplanner.readonly') }}</Pill>
             <button v-if="!readOnly" class="primary-btn" @click="openEditor({ plan: detail }); detail = null">
               <AppIcon :d="I.pencil" :size="15" :sw="2" /> {{ $t('global.edit') }}
             </button>
@@ -390,10 +386,10 @@
           <div class="modal-body">
             <div class="danger-icon"><AppIcon :d="I.trash" :size="20" :sw="2" /></div>
             <h2 class="modal-title" style="font-size:19px;margin-bottom:8px">
-              {{ $t('global.delete') }} {{ selectedIds.size }} {{ selectedIds.size === 1 ? $t('mealplanner.plan') : $t('mealplanner.plans') }}?
+              {{ $t('mealplanner.deleteConfirm', { n: selectedIds.size }, selectedIds.size) }}
             </h2>
             <p style="font-size:14px;color:var(--text-dim);line-height:1.5">
-              This removes {{ selectedIds.size === 1 ? 'it' : 'them' }} from your planner. This can't be undone.
+              {{ $t('mealplanner.deleteConfirmDesc', selectedIds.size) }}
             </p>
             <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:22px">
               <button class="ghost-btn" @click="confirm = false">{{ $t('global.cancel') }}</button>
@@ -418,12 +414,16 @@ import { useHouseholdStore } from '../stores/household'
 import { useMealPlanStore } from '../stores/mealplan'
 import { useRecipeStore } from '../stores/recipes'
 import { I } from '../components/icons.js'
+import { api } from '../stores/api'
+import { useToast } from '../composables/useToast'
+import { useEscape } from '../composables/useEscape'
 import AppIcon from '../components/AppIcon.vue'
 import Pill from '../components/Pill.vue'
 import Avatar from '../components/Avatar.vue'
 import PlanCard from '../components/PlanCard.vue'
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
+const { toast, toastUndo } = useToast()
 const router = useRouter()
 const auth        = useAuthStore()
 const hh          = useHouseholdStore()
@@ -434,8 +434,6 @@ const recipeStore = useRecipeStore()
 const VIEWS  = [{ id: 'daily' }, { id: 'weekly' }, { id: 'monthly' }]
 const SCOPES = [{ id: 'mine', icon: 'user' }, { id: 'household', icon: 'users' }]
 const KINDS  = [{ id: 'recipe', icon: 'chef', label: 'fromRecipe' }, { id: 'manual', icon: 'note', label: 'manual' }]
-const MONTHS  = ['January','February','March','April','May','June','July','August','September','October','November','December']
-const DOW_SHORT = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat']
 const TONES = ['#c79bff','#ffb86b','#7cf2a0','#9bd9ff','#ff9ec7','#ff9466','#ffd166']
 
 // ── Date helpers ──────────────────────────────────────────────────────────────
@@ -452,9 +450,10 @@ function startOfWeek(d) {
   return x
 }
 function isToday(d) { return ymd(d) === ymd(today()) }
-function fmtDayLong(d) {
-  return `${DOW_SHORT[d.getDay()]}, ${MONTHS[d.getMonth()]} ${d.getDate()}`
-}
+// Locale-aware date labels (re-evaluated when the UI language changes)
+function fmt(d, opts) { return new Intl.DateTimeFormat(locale.value, opts).format(d) }
+function dowShort(d)   { return fmt(d, { weekday: 'short' }) }
+function fmtDayLong(d) { return fmt(d, { weekday: 'short', month: 'long', day: 'numeric' }) }
 function recipeTone(r) { return TONES[(r?.id || 0) % TONES.length] }
 
 // ── State ─────────────────────────────────────────────────────────────────────
@@ -467,7 +466,7 @@ const selectedDay = ref(null)  // ymd string — highlighted day in weekly/month
 const editor      = ref(null)   // { plan?, date? }
 const detail      = ref(null)
 const confirm     = ref(false)
-const toastMsg    = ref(null)
+const loading     = ref(true)
 const dragId      = ref(null)
 const dragDate    = ref(null)
 const dragOverDay = ref(null)
@@ -483,7 +482,9 @@ const pickerOpen        = ref(false)
 const todayDate         = today()
 
 // ── Computed ──────────────────────────────────────────────────────────────────
-const readOnly   = computed(() => scope.value === 'household')
+// Restricted members can't write plans (backend returns 403) — treat as read-only
+const isRestricted = computed(() => hh.myRank <= hh.ROLE_RANK.restricted)
+const readOnly   = computed(() => scope.value === 'household' || isRestricted.value)
 const isHhAdmin  = computed(() => ['owner','admin'].includes(hh.current?.role))
 const hhColor    = computed(() => {
   const colors = ['#c79bff','#ffb86b','#7cf2a0','#9bd9ff','#ff9ec7','#ffd166']
@@ -498,6 +499,11 @@ const editorCanSave = computed(() => {
   if (editorKind.value === 'recipe') return !!editorRecipeId.value
   return !!(editorTitle.value || '').trim()
 })
+
+// recipe_id is ON DELETE SET NULL — a recipe plan whose recipe was deleted
+const detailRecipeDeleted = computed(() =>
+  detail.value?.kind === 'recipe' && detail.value.recipe_id == null
+)
 
 const detailTone = computed(() => {
   if (!detail.value) return '#9ca0a8'
@@ -529,11 +535,10 @@ const periodLabel = computed(() => {
   if (view.value === 'weekly') {
     const s = startOfWeek(cursor.value)
     const e = addDays(s, 6)
-    if (s.getMonth() === e.getMonth())
-      return `${MONTHS[s.getMonth()]} ${s.getDate()}–${e.getDate()}, ${e.getFullYear()}`
-    return `${MONTHS[s.getMonth()].slice(0,3)} ${s.getDate()} – ${MONTHS[e.getMonth()].slice(0,3)} ${e.getDate()}, ${e.getFullYear()}`
+    const f = new Intl.DateTimeFormat(locale.value, { month: s.getMonth() === e.getMonth() ? 'long' : 'short', day: 'numeric', year: 'numeric' })
+    return f.formatRange ? f.formatRange(s, e) : `${f.format(s)} – ${f.format(e)}`
   }
-  return `${MONTHS[cursor.value.getMonth()]} ${cursor.value.getFullYear()}`
+  return fmt(cursor.value, { month: 'long', year: 'numeric' })
 })
 
 const weekDays = computed(() => {
@@ -557,7 +562,8 @@ const monthGrid = computed(() => {
 })
 
 const dowHeaders = computed(() =>
-  Array.from({ length: 7 }, (_, i) => DOW_SHORT[(1 + i) % 7])
+  // The grid always starts on a Monday — label from real dates of that week
+  Array.from({ length: 7 }, (_, i) => dowShort(addDays(startOfWeek(cursor.value), i)))
 )
 
 // ── Plan helpers ──────────────────────────────────────────────────────────────
@@ -573,7 +579,8 @@ async function loadPlans() {
   if (!hh.current) return
   try {
     await planStore.load(hh.current.id, dateRange.value.from, dateRange.value.to, scope.value)
-  } catch {}
+  } catch (e) { toast(e.message, { tone: 'error' }) }
+  finally { loading.value = false }
 }
 
 watch([view, scope, () => cursor.value?.getTime()], loadPlans, { immediate: true })
@@ -589,10 +596,15 @@ function pickDay(d)  { selectedDay.value = ymd(d) }
 function setScope(s) { scope.value = s; exitSelect() }
 
 // ── Toast ─────────────────────────────────────────────────────────────────────
-function flash(msg) {
-  toastMsg.value = msg
-  setTimeout(() => { toastMsg.value = null }, 1900)
-}
+function flash(msg, tone) { toast(msg, tone ? { tone } : undefined) }
+
+useEscape(() => {
+  if (confirm.value)   { confirm.value = false; return true }
+  if (editor.value && pickerOpen.value) { pickerOpen.value = false; return true }
+  if (editor.value)    { editor.value = null; return true }
+  if (detail.value)    { detail.value = null; return true }
+  if (selecting.value) { exitSelect(); return true }
+})
 
 // ── Editor ────────────────────────────────────────────────────────────────────
 function openEditor(opts) {
@@ -644,17 +656,22 @@ async function saveEditor() {
     }
     editor.value = null
   } catch (e) {
-    flash(e.message)
+    flash(e.message, 'error')
   }
 }
 
-async function doDeletePlan(id) {
-  try {
-    await planStore.remove(id)
-    flash(t('mealplanner.planDeleted'))
-    editor.value = null
-    detail.value = null
-  } catch (e) { flash(e.message) }
+function doDeletePlan(id) {
+  editor.value = null
+  detail.value = null
+  const idx = planStore.plans.findIndex(p => p.id === id)
+  if (idx === -1) return
+  const [removed] = planStore.plans.splice(idx, 1)
+  toastUndo(t('mealplanner.planDeleted'), {
+    commit: () => api(`/meal-plans/${removed.id}`, 'DELETE'),
+    revert: () => {
+      if (!planStore.plans.some(p => p.id === removed.id)) planStore.plans.push(removed)
+    },
+  })
 }
 
 // ── Selection ─────────────────────────────────────────────────────────────────
@@ -681,8 +698,8 @@ async function deleteSelected() {
   const ids = [...selectedIds.value]
   try {
     const res = await planStore.bulkRemove(ids)
-    flash(t('mealplanner.plansDeleted', { n: res.deleted.length }))
-  } catch(e) { flash(e.message) }
+    flash(t('mealplanner.plansDeleted', { n: res.deleted.length }, res.deleted.length))
+  } catch(e) { flash(e.message, 'error') }
   exitSelect()
   confirm.value = false
 }
@@ -701,7 +718,7 @@ async function onDropOn(targetId, targetDate) {
     try {
       await planStore.update(src, { plan_date: targetDate })
       flash(t('mealplanner.planUpdated'))
-    } catch (e) { flash(e.message) }
+    } catch (e) { flash(e.message, 'error') }
     return
   }
 
@@ -712,7 +729,7 @@ async function onDropOn(targetId, targetDate) {
   const toIdx   = ids.indexOf(targetId)
   if (fromIdx < 0 || toIdx < 0) return
   ids.splice(toIdx, 0, ids.splice(fromIdx, 1)[0])
-  try { await planStore.reorder(hh.current.id, targetDate, ids) } catch {}
+  try { await planStore.reorder(hh.current.id, targetDate, ids) } catch (e) { flash(e.message, 'error') }
 }
 
 async function onDropDay(targetDate) {
@@ -725,7 +742,7 @@ async function onDropDay(targetDate) {
   try {
     await planStore.update(src, { plan_date: targetDate })
     flash(t('mealplanner.planUpdated'))
-  } catch (e) { flash(e.message) }
+  } catch (e) { flash(e.message, 'error') }
 }
 </script>
 
@@ -1220,29 +1237,8 @@ async function onDropDay(targetDate) {
 .flex1 { flex: 1; }
 
 /* Toast */
-.toast {
-  position: absolute;
-  left: 50%; bottom: 24px;
-  transform: translateX(-50%);
-  background: var(--surface-hi);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  padding: 11px 16px;
-  font-size: 13px;
-  display: flex; align-items: center; gap: 10px;
-  box-shadow: 0 12px 30px rgba(0,0,0,0.4);
-  z-index: 60;
-  white-space: nowrap;
-  pointer-events: none;
-}
-.toast-dot {
-  width: 8px; height: 8px;
-  border-radius: 50%;
-  background: var(--accent);
-  flex-shrink: 0;
-}
-.toast-enter-active, .toast-leave-active { transition: opacity 0.2s, transform 0.2s; }
-.toast-enter-from, .toast-leave-to { opacity: 0; transform: translateX(-50%) translateY(8px); }
+
+.detail-title.is-deleted { color: var(--text-mute); font-style: italic; }
 
 /* Mobile */
 @media (max-width: 768px) {

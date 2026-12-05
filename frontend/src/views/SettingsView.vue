@@ -1,15 +1,15 @@
 <template>
   <div class="settings-view">
     <div class="topbar">
-      <div class="mono">Settings</div>
-      <h1 class="page-title">Your preferences.</h1>
+      <div class="mono">{{ $t('settings.title') }}</div>
+      <h1 class="page-title">{{ $t('settings.heading') }}</h1>
     </div>
 
     <div class="content">
       <!-- Appearance -->
       <section class="card">
-        <h3 class="section-title">Appearance</h3>
-        <ToggleRow :icon="I.moon" :label="$t('settings.darkMode')" hint="Synced across devices" :on="auth.user?.darkmode ?? true" @change="toggleDark" />
+        <h3 class="section-title">{{ $t('settings.appearance') }}</h3>
+        <ToggleRow :icon="I.moon" :label="$t('settings.darkMode')" :hint="$t('settings.syncedHint')" :on="auth.user?.darkmode ?? true" @change="toggleDark" />
         <div class="select-row">
           <div class="row-icon"><AppIcon :d="I.globe" :size="16" /></div>
           <div class="row-body">
@@ -43,8 +43,8 @@
       <div class="admin-hint">
         <AppIcon :d="I.shield" :size="16" />
         <div>
-          Need a module that's not listed? Ask your instance admin to enable it under
-          <span class="hint-highlight">Hosted modules</span>.
+          {{ $t('settings.moduleHintBefore') }}
+          <span class="hint-highlight">{{ $t('settings.moduleHintPlace') }}</span>{{ $t('settings.moduleHintAfter') }}
         </div>
       </div>
     </div>

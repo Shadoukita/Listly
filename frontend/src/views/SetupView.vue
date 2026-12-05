@@ -26,7 +26,7 @@
 
         <div class="setup-notice">
           <AppIcon :d="I.shield" :size="14" />
-          <span>This account becomes the instance administrator. It can manage users, modules, and the endpoint URL.</span>
+          <span>{{ $t('setup.adminNotice') }}</span>
         </div>
       </div>
 

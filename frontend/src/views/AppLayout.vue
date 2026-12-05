@@ -2,7 +2,7 @@
   <div class="app-layout">
     <!-- Mobile topbar -->
     <div class="mobile-topbar">
-      <button class="mobile-menu-btn" @click="sidebarOpen = !sidebarOpen" aria-label="Menu">
+      <button class="mobile-menu-btn" @click="sidebarOpen = !sidebarOpen" :aria-label="$t('global.menu')">
         <AppIcon :d="I.grid" :size="20" />
       </button>
       <Logo :mark-size="28" :text-size="16" />

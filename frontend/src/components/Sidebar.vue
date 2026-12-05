@@ -8,7 +8,7 @@
 
       <!-- Modules nav -->
       <nav class="nav-section">
-        <div class="nav-label">Modules</div>
+        <div class="nav-label">{{ $t('nav.modules') }}</div>
         <template v-for="mod in MODULES" :key="mod.id">
           <router-link
             v-if="auth.modules[mod.id]"
@@ -35,7 +35,7 @@
       <!-- Household switcher -->
       <div class="hh-section">
         <div class="nav-label-row">
-          <span class="nav-label">Households</span>
+          <span class="nav-label">{{ $t('nav.households') }}</span>
           <span class="nav-label accent">{{ hh.households.length }}</span>
         </div>
 
@@ -174,6 +174,8 @@ import { ref, computed } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useAuthStore, MODULES, avatarColor } from '../stores/auth'
 import { useHouseholdStore } from '../stores/household'
+import { useToast } from '../composables/useToast'
+import { useEscape } from '../composables/useEscape'
 import Logo from './Logo.vue'
 import AppIcon from './AppIcon.vue'
 import Avatar from './Avatar.vue'
@@ -190,6 +192,7 @@ const router = useRouter()
 const route  = useRoute()
 const auth   = useAuthStore()
 const hh     = useHouseholdStore()
+const { toast } = useToast()
 
 const showAll      = ref(false)
 const showCreate   = ref(false)
@@ -220,6 +223,8 @@ async function createHH() {
   try {
     await hh.create(newName.value.trim())
     newName.value = ''; showCreate.value = false
+  } catch (e) {
+    toast(e.message, { tone: 'error' })
   } finally {
     creating.value = false
   }
@@ -228,9 +233,15 @@ async function createHH() {
 function openJoin() { joinMode.value = 'choice'; joinCode.value = ''; publicHH.value = []; showJoin.value = true }
 function closeJoin() { showJoin.value = false; joinMode.value = 'choice'; joinCode.value = '' }
 
+useEscape(() => {
+  if (showJoin.value)   { closeJoin(); return true }
+  if (showCreate.value && !creating.value) { showCreate.value = false; return true }
+})
+
 async function joinByCode() {
   if (!joinCode.value.trim()) return
-  try { await hh.join(joinCode.value.trim()); closeJoin() } catch(e) {}
+  try { await hh.join(joinCode.value.trim()); closeJoin() }
+  catch (e) { toast(e.message, { tone: 'error' }) }   // e.g. wrong invite code
 }
 
 async function loadPublicAndSwitch() {
@@ -240,7 +251,8 @@ async function loadPublicAndSwitch() {
 }
 
 async function joinPublicHH(h) {
-  try { await hh.joinPublic(h.id); publicHH.value = publicHH.value.filter(p => p.id !== h.id); closeJoin() } catch(e) {}
+  try { await hh.joinPublic(h.id); publicHH.value = publicHH.value.filter(p => p.id !== h.id); closeJoin() }
+  catch (e) { toast(e.message, { tone: 'error' }) }
 }
 
 function openSettings(h) { router.push(`/households/${h.id}/settings`) }

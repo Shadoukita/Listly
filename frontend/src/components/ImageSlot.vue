@@ -3,10 +3,10 @@
     <img v-if="modelValue" :src="modelValue" alt="" />
     <div v-else class="placeholder">
       <AppIcon :d="I.image" :size="28" class="icon" />
-      <span>{{ placeholder }}</span>
+      <span>{{ placeholder || $t('global.addPhoto') }}</span>
     </div>
     <input type="file" accept="image/*" @change="onChange" hidden />
-    <div v-if="uploading" class="uploading">Uploading…</div>
+    <div v-if="uploading" class="uploading">{{ $t('global.uploading') }}</div>
   </label>
 </template>
 
@@ -18,7 +18,7 @@ import { api } from '../stores/api'
 
 const props = defineProps({
   modelValue:  { type: String,  default: '' },
-  placeholder: { type: String,  default: 'Add photo' },
+  placeholder: { type: String,  default: '' },
   aspectRatio: { type: String,  default: '16/10' },
   radius:      { type: Number,  default: 12 },
   type:        { type: String,  default: 'recipe' },

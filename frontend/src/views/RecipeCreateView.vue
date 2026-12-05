@@ -194,7 +194,7 @@
                     @dragleave.stop="ingDragLeaveItem"
                     @drop.prevent.stop="ingDropItem(si, ii, $event)"
                   >
-                    <span class="drag-handle" title="Drag to reorder">
+                    <span class="drag-handle" :title="$t('recipes.dragToReorder')">
                       <svg width="12" height="14" viewBox="0 0 12 14" fill="currentColor">
                         <circle cx="3" cy="3" r="1.2"/><circle cx="9" cy="3" r="1.2"/>
                         <circle cx="3" cy="7" r="1.2"/><circle cx="9" cy="7" r="1.2"/>
@@ -267,7 +267,7 @@
                     @dragleave.stop="stepDragLeaveItem"
                     @drop.prevent.stop="stepDropItem(mi, sti, $event)"
                   >
-                    <span class="drag-handle step-drag-handle" title="Drag to reorder">
+                    <span class="drag-handle step-drag-handle" :title="$t('recipes.dragToReorder')">
                       <svg width="10" height="12" viewBox="0 0 10 12" fill="currentColor">
                         <circle cx="2.5" cy="2" r="1.1"/><circle cx="7.5" cy="2" r="1.1"/>
                         <circle cx="2.5" cy="6" r="1.1"/><circle cx="7.5" cy="6" r="1.1"/>
@@ -327,8 +327,10 @@ import Field from '../components/Field.vue'
 import ImageSlot from '../components/ImageSlot.vue'
 import ToggleRow from '../components/ToggleRow.vue'
 import { I } from '../components/icons.js'
+import { useToast } from '../composables/useToast'
 
 const { t }   = useI18n()
+const { toast } = useToast()
 const route   = useRoute()
 const router  = useRouter()
 const hh      = useHouseholdStore()
@@ -409,7 +411,7 @@ async function importFromUrl() {
     const importedSteps = (data.steps || []).filter(Boolean)
     form.value.methods = [{ name: '', steps: importedSteps.length ? importedSteps : [''] }]
   } catch(e) {
-    importError.value = e.message || 'Failed to import. Check the URL and try again.'
+    importError.value = e.message || t('recipes.importFailed')
   } finally { importing.value = false }
 }
 
@@ -477,8 +479,12 @@ async function _uploadPendingImage(recipeId) {
     return null
   }
   const res = await fetch('/api/upload', { method: 'POST', headers, body: fd })
-  const data = await res.json()
-  return data.url || null
+  let data = null
+  try { data = await res.json() } catch (_) { /* non-JSON error page */ }
+  // Surface upload failures (too large, bad type, unreachable URL) instead of
+  // silently saving the recipe without its image.
+  if (!res.ok) throw new Error(data?.error || t('recipes.imageUploadFailed'))
+  return data?.url || null
 }
 
 // ─── Save ─────────────────────────────────────────────────────────────────────
@@ -520,11 +526,19 @@ async function save(publish) {
       router.replace(`/recipes/${route.params.id}`)
     } else {
       const created = await recipes.create(hh.current.id, payload)
-      const imageUrl = await _uploadPendingImage(created.id)
-      if (imageUrl) await recipes.update(created.id, { image_url: imageUrl })
+      try {
+        const imageUrl = await _uploadPendingImage(created.id)
+        if (imageUrl) await recipes.update(created.id, { image_url: imageUrl })
+      } catch (e) {
+        // The recipe already exists — go to it anyway (staying here would make
+        // a second Save create a duplicate) and say the image didn't make it.
+        toast(e.message, { tone: 'error' })
+      }
       router.replace(`/recipes/${created.id}`)
     }
-  } catch(e) {} finally { saving.value = false }
+  } catch (e) {
+    toast(e.message || t('global.error'), { tone: 'error' })   // form keeps its contents
+  } finally { saving.value = false }
 }
 
 function cancel() {
@@ -575,7 +589,7 @@ onMounted(async () => {
           form.value.methods = [{ name: '', steps: legacySteps.length ? legacySteps : [''] }]
         }
       }
-    } catch(e) {}
+    } catch (e) { toast(e.message, { tone: 'error' }) }
   }
 })
 

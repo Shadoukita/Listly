@@ -18,7 +18,7 @@
       </div>
       <div class="topbar-actions">
         <router-link v-if="hh.current" :to="'/households/' + hh.current.id + '/settings'" class="topbar-btn">
-          <AppIcon :d="I.settings" :size="14" /> Settings
+          <AppIcon :d="I.settings" :size="14" /> {{ $t('shopping.settings') }}
         </router-link>
       </div>
     </div>
@@ -28,7 +28,7 @@
       <!-- Title -->
       <div class="view-title">
         <div class="view-mono">{{ $t('shopping.title') }}</div>
-        <h1>What's on the list.</h1>
+        <h1>{{ $t('shopping.heading') }}</h1>
       </div>
 
       <!-- No household state -->
@@ -50,15 +50,15 @@
             @focus="addFocused = true"
             @blur="addFocused = false"
           />
-          <Pill v-if="parsedQty" tone="accent">qty {{ parsedQty }}</Pill>
-          <button class="add-btn" @click="addItem">{{ $t('global.create') || 'Add' }}</button>
+          <Pill v-if="parsedQty" tone="accent">{{ $t('shopping.qtyPill', { n: parsedQty }) }}</Pill>
+          <button class="add-btn" :disabled="adding" @click="addItem">{{ $t('shopping.add') }}</button>
         </div>
 
         <!-- Sort & filter -->
         <div v-if="items.length" class="filter-bar">
           <div class="filter-group">
             <AppIcon :d="I.sort" :size="14" class="filter-icon" />
-            <span class="filter-mono">Sort</span>
+            <span class="filter-mono">{{ $t('shopping.sort') }}</span>
             <Chip :active="sortMode === 'default'" @click="sortMode = 'default'">{{ $t('shopping.sortDefault') }}</Chip>
             <Chip :active="sortMode === 'az'" @click="sortMode = 'az'">A → Z</Chip>
             <Chip :active="sortMode === 'za'" @click="sortMode = 'za'">Z → A</Chip>
@@ -66,7 +66,7 @@
           <div v-if="uniqueUsers.length > 1" class="filter-divider" />
           <div v-if="uniqueUsers.length > 1" class="filter-group">
             <AppIcon :d="I.filter" :size="14" class="filter-icon" />
-            <span class="filter-mono">By</span>
+            <span class="filter-mono">{{ $t('shopping.filterBy') }}</span>
             <Chip :active="filterUser === null" @click="filterUser = null">{{ $t('shopping.filterAll') }}</Chip>
             <Chip
               v-for="u in uniqueUsers" :key="u.name"
@@ -77,8 +77,13 @@
           </div>
         </div>
 
+        <!-- First load — don't flash the empty state -->
+        <div v-if="loading" class="empty-state">
+          <p class="mono">{{ $t('global.loading') }}</p>
+        </div>
+
         <!-- Empty state -->
-        <div v-if="items.length === 0" class="empty-state">
+        <div v-else-if="items.length === 0" class="empty-state">
           <AppIcon :d="I.spark" :size="32" />
           <p>{{ $t('shopping.empty') }}</p>
         </div>
@@ -91,14 +96,14 @@
 
         <!-- To buy -->
         <div v-if="displayedUnchecked.length">
-          <SectionHeader :label="`To buy · ${displayedUnchecked.length}`" />
+          <SectionHeader :label="$t('shopping.toBuy', { n: displayedUnchecked.length })" />
           <div class="item-list">
             <div
               v-for="(item, i) in displayedUnchecked" :key="item.id"
               class="item-row"
               :class="{ divide: i > 0 }"
             >
-              <ItemRow :item="item" @toggle="toggle" @remove="remove" />
+              <ItemRow :item="item" @toggle="toggle" @remove="remove" @rename="rename" />
             </div>
           </div>
         </div>
@@ -106,8 +111,8 @@
         <!-- Done -->
         <div v-if="displayedChecked.length" style="margin-top: 24px;">
           <SectionHeader
-            :label="`Done · ${displayedChecked.length}`"
-            action="Clear all"
+            :label="$t('shopping.done', { n: displayedChecked.length })"
+            :action="$t('shopping.clearAll')"
             danger
             @action="clearChecked"
           />
@@ -117,7 +122,7 @@
               class="item-row"
               :class="{ divide: i > 0 }"
             >
-              <ItemRow :item="item" @toggle="toggle" @remove="remove" />
+              <ItemRow :item="item" @toggle="toggle" @remove="remove" @rename="rename" />
             </div>
           </div>
         </div>
@@ -139,8 +144,10 @@ import Chip from '../components/Chip.vue'
 import SectionHeader from '../components/SectionHeader.vue'
 import { I } from '../components/icons.js'
 import ItemRow from '../components/ItemRow.vue'
+import { useToast } from '../composables/useToast'
 
 const { t } = useI18n()
+const { toast, toastUndo } = useToast()
 const hh   = useHouseholdStore()
 const auth = useAuthStore()
 
@@ -149,11 +156,12 @@ const newItem    = ref('')
 const addFocused = ref(false)
 const sortMode   = ref('default')
 const filterUser = ref(null)
+const loading    = ref(true)
+const adding     = ref(false)
 
 const hhColor = computed(() => {
   if (!hh.current) return 'var(--surface-hi)'
-  const colors = ['#c79bff','#ffb86b','#7cf2a0','#9bd9ff','#ff9ec7','#ffd166']
-  return colors[(hh.current.id - 1) % colors.length]
+  return avatarColor(hh.current.id)
 })
 
 const parsedQty = computed(() => {
@@ -190,13 +198,29 @@ const displayedChecked = computed(() => {
   return applySort(base)
 })
 
+// Items deleted locally whose undo window is still open — the poll must not
+// bring them back before the DELETE is actually sent.
+const hiddenIds = new Set()
+
+let loadFailed = false
 async function loadItems() {
-  if (!hh.current) { items.value = []; return }
-  try { items.value = await api(`/households/${hh.current.id}/items`) } catch(e) {}
+  if (!hh.current) { items.value = []; loading.value = false; return }
+  try {
+    const list = await api(`/households/${hh.current.id}/items`)
+    items.value = hiddenIds.size ? list.filter(i => !hiddenIds.has(i.id)) : list
+    loadFailed = false
+  } catch (e) {
+    // Report once per outage, not on every 4-second poll
+    if (!loadFailed) toast(e.message, { tone: 'error' })
+    loadFailed = true
+  } finally {
+    loading.value = false
+  }
 }
 
 let pollTimer = null
-function startPolling() { stopPolling(); if (hh.current) pollTimer = setInterval(loadItems, 4000) }
+function poll() { if (!document.hidden) loadItems() }   // skip background tabs
+function startPolling() { stopPolling(); if (hh.current) pollTimer = setInterval(poll, 4000) }
 function stopPolling() { if (pollTimer) { clearInterval(pollTimer); pollTimer = null } }
 
 watch(() => hh.current?.id, () => { filterUser.value = null; loadItems(); startPolling() }, { immediate: true })
@@ -214,13 +238,18 @@ function parseQuantity(text) {
 
 async function addItem() {
   const text = newItem.value.trim()
-  if (!text || !hh.current) return
+  if (!text || !hh.current || adding.value) return
   const { name, quantity } = parseQuantity(text)
+  adding.value = true
   try {
     const item = await api(`/households/${hh.current.id}/items`, 'POST', { name, quantity })
     items.value.unshift(item)
     newItem.value = ''
-  } catch(e) {}
+  } catch (e) {
+    toast(e.message, { tone: 'error' })   // text stays in the input for a retry
+  } finally {
+    adding.value = false
+  }
 }
 
 async function toggle(item) {
@@ -228,23 +257,52 @@ async function toggle(item) {
     const res = await api(`/items/${item.id}/toggle`, 'PATCH')
     const idx = items.value.findIndex(i => i.id === item.id)
     if (idx !== -1) items.value[idx] = { ...items.value[idx], checked: res.checked }
-    await loadItems()
-  } catch(e) {}
+    await loadItems()   // picks up checked_by / checked_at
+  } catch (e) { toast(e.message, { tone: 'error' }) }
 }
 
-async function remove(item) {
+async function rename(item, patch) {
+  const idx = items.value.findIndex(i => i.id === item.id)
+  if (idx === -1) return
+  const before = items.value[idx]
+  items.value[idx] = { ...before, ...patch }          // optimistic
   try {
-    await api(`/items/${item.id}`, 'DELETE')
-    items.value = items.value.filter(i => i.id !== item.id)
-  } catch(e) {}
+    const updated = await api(`/items/${item.id}`, 'PATCH', patch)
+    const j = items.value.findIndex(i => i.id === item.id)
+    if (j !== -1) items.value[j] = { ...items.value[j], ...updated }
+  } catch (e) {
+    const j = items.value.findIndex(i => i.id === item.id)
+    if (j !== -1) items.value[j] = before
+    toast(e.message, { tone: 'error' })
+  }
+}
+
+function remove(item) {
+  const idx = items.value.findIndex(i => i.id === item.id)
+  if (idx === -1) return
+  const [removed] = items.value.splice(idx, 1)
+  hiddenIds.add(removed.id)
+  toastUndo(t('shopping.itemRemoved', { name: removed.name }), {
+    commit: async () => {
+      try { await api(`/items/${removed.id}`, 'DELETE') }
+      finally { hiddenIds.delete(removed.id) }
+    },
+    revert: () => {
+      hiddenIds.delete(removed.id)
+      if (!items.value.some(i => i.id === removed.id)) {
+        items.value.splice(Math.min(idx, items.value.length), 0, removed)
+      }
+    },
+  })
 }
 
 async function clearChecked() {
-  if (!hh.current) return
+  if (!hh.current || !checked.value.length) return
+  if (!window.confirm(t('shopping.clearConfirm', { n: checked.value.length }, checked.value.length))) return
   try {
     await api(`/households/${hh.current.id}/items/clear-checked`, 'DELETE')
     items.value = items.value.filter(i => !i.checked)
-  } catch(e) {}
+  } catch (e) { toast(e.message, { tone: 'error' }) }
 }
 </script>
 
