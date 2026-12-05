@@ -30,6 +30,12 @@
 | 24 | PlanCard component — compact + full modes, tone rail from recipe_id, long-press multi-select, drag handles | ✅ Done |
 | 25 | Meal Planner UX pass — cross-day drag & drop (move plans between days), delete button on detail modal, click anywhere on a day column to select it, today marker reduced to number-only highlight, drag-over dashed outline on target day | ✅ Done |
 | 26 | Storage drag & drop — drag items between location sections, drag-over dashed accent outline on the target location, grab cursor on draggable rows | ✅ Done |
+| 27 | Storage "planned" flag — mark ingredients reserved for a planned meal: row toggle, Planned badge, Planned filter chip, toggle in item editor | ✅ Done |
+| 28 | QoL pass — shared `useToast()` with Undo (deferred delete in storage, shopping, meal plans), confirms on Clear all / recipe bulk delete, errors surfaced instead of swallowed | ✅ Done |
+| 29 | Storage: −/+ quantity stepper, search box, touch-visible row actions, restricted users see no write controls, real validation messages, doubled-count fix | ✅ Done |
+| 30 | Shopping inline edit (name + quantity) via `PATCH /api/items/<iid>`; polling pauses in hidden tabs | ✅ Done |
+| 31 | i18n: ~120 hardcoded strings moved to lang files, Intl month/weekday names, broken ICU plurals and `@{name}` messages fixed, saved locale no longer reset to English on start | ✅ Done |
+| 32 | `api.js` handles non-JSON/5xx responses; avatarColor(null) fix; deleted-recipe plans labelled; Esc closes modals; loading states | ✅ Done |
 
 ---
 
@@ -55,6 +61,14 @@
 | 16 | `meal_plans`, `storage_locations`, `storage_items` tables added to schema.sql | ✅ Done |
 | 17 | `meal_plan_dict`, `storage_location_dict`, `storage_item_dict` helpers added to db/models.py | ✅ Done |
 | 18 | `is_low` fix — only flags items low when `low_threshold > 0`, so default items don't show false alerts | ✅ Done |
+| 19 | `storage_items.planned` BOOLEAN column + migration 007, `planned` accepted on item create/update (strict true/1), converted in `storage_item_dict` | ✅ Done |
+| 20 | Security: recipe image deletion was path traversal + glob (any user could delete database.db) — strict filename regex, path containment, reference check; `image_url`/`profile_image` accept only `/assets/...` upload paths | ✅ Done |
+| 21 | Security: SSRF bypass via `\@` parser differential closed — ambiguous chars/userinfo refused, urllib3 host must match validated host, `is_global` + NAT64/6to4/Teredo unwrapping, 20 s total fetch deadline | ✅ Done |
+| 22 | `core/validation.py` (`int_field`, `str_field`, `asset_url`, `BadInput` → 400) — bad input no longer causes 500s in storage, recipes, auth, shopping, profile | ✅ Done |
+| 23 | `write_error()` role helper — restricted is view-only on storage items, meal plans (incl. reorder) and recipes; removed members lose edit rights on their old plans; single + bulk recipe delete share one rule | ✅ Done |
+| 24 | Login lockout keyed on (username, IP) + high per-username ceiling (no more 8-request admin lockout); dummy-hash check removes username timing oracle | ✅ Done |
+| 25 | Invite code hidden from members/restricted; favoriting checks recipe visibility; shopping add returns avatar fields; `PATCH /api/items/<iid>` edit endpoint | ✅ Done |
+| 26 | Migration runner records "duplicate column" migrations as applied (no "skipped" spam on fresh DBs); Docker `/app` stays root-owned; `requests` pinned | ✅ Done |
 
 ---
 
